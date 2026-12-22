@@ -380,8 +380,20 @@ describe("quota-v1", () => {
   });
 
   const quotaV1 = (...entries: unknown[]) => ({ version: "quota-v1", entries });
+  it("accepts an optional top-level account field in quota-v1", async () => {
+    const result = await fetchBody({
+      version: "quota-v1",
+      account: "asayutiexi1",
+      entries: [percentRow],
+    });
+    expect(result).toMatchObject({ success: true, account: "asayutiexi1" });
+  });
+
   it.each([
     ["unknown envelope fields", { ...quotaV1(), extra: true }],
+    ["invalid account type", { ...quotaV1(percentRow), account: 123 }],
+    ["empty account", { ...quotaV1(percentRow), account: "" }],
+    ["overlong account", { ...quotaV1(percentRow), account: "x".repeat(81) }],
     ["unknown row fields", quotaV1({ ...percentRow, group: "remote-owned" })],
     ["numeric strings", quotaV1({ ...percentRow, percentRemaining: "42" })],
     ["empty rows", quotaV1()],

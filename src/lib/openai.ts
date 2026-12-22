@@ -35,6 +35,7 @@ interface OpenAIUsageResponse {
 
 interface JwtPayload {
   exp?: number;
+  email?: string;
   chatgpt_account_id?: string;
   "https://api.openai.com/auth"?: { chatgpt_account_id?: string };
 }

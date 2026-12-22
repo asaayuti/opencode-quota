@@ -261,6 +261,7 @@ export const FIELDS: readonly Field[] = [
     values: [0, 40, 60, 80],
   }),
   field("statusLine.autoScrollSeconds", "Scroll by itself", SHOW.scroll, { values: [0, 5, 10] }),
+  field("statusLine.paging", "Overflow paging (+N ›)", SHOW.onOff),
   field("toast.afterReply", "After each reply", SHOW.afterReply, {
     group: "When it shows",
     ...TOAST,
@@ -339,6 +340,7 @@ export const FIELDS: readonly Field[] = [
     ...ALL_PLACES,
     note: "kept on name clashes or partial errors",
   }),
+  field("words.alwaysShowAccount", "Always show account", SHOW.onOff, ALL_PLACES),
   field("words.sessionTokens", "Session tokens count", SHOW.tokens, ALL_PLACES),
   field("providers.cursor.plan", "Plan", cursorPlan, {
     ...CURSOR,

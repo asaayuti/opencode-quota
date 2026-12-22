@@ -263,6 +263,8 @@ interface RemoteApiQuotaProviderDefinitionBase extends QuotaProviderDefinitionBa
   /** Canonical absolute HTTPS URL, or loopback HTTP URL. */
   url: string;
   apiKeyEnv?: string;
+  /** `false` omits the resolved credential label from this provider's displayed account name. */
+  showAccountLabel?: boolean;
 }
 
 export type RemoteApiQuotaProviderDefinition =
@@ -317,7 +319,14 @@ const BASE_FIELDS = [
   "enabled",
   "minIntervalMs",
 ] as const;
-const REMOTE_FIELDS = [...BASE_FIELDS, "url", "format", "apiKeyEnv", "adapter"] as const;
+const REMOTE_FIELDS = [
+  ...BASE_FIELDS,
+  "url",
+  "format",
+  "apiKeyEnv",
+  "showAccountLabel",
+  "adapter",
+] as const;
 const LOCAL_FIELDS = [...BASE_FIELDS, "windows", "pricingModelMap"] as const;
 /** Every top-level field a definition can have, in either mode. */
 export const QUOTA_PROVIDER_FIELDS: readonly string[] = [
@@ -1553,6 +1562,14 @@ export function validateQuotaProviders(value: unknown): QuotaProvidersValidation
         });
       }
 
+      const showAccountLabel = raw.showAccountLabel;
+      if (hasOwnKey(raw, "showAccountLabel") && typeof showAccountLabel !== "boolean") {
+        issues.push({
+          key: `${providerKey}.showAccountLabel`,
+          message: "expected true or false",
+        });
+      }
+
       if (providerId && normalizedUrl.value && formatValid) {
         const identity = JSON.stringify([providerId, normalizedUrl.value, format, apiKeyEnv ?? ""]);
         const first = requestIdentities.get(identity);
@@ -1581,6 +1598,7 @@ export function validateQuotaProviders(value: unknown): QuotaProvidersValidation
           mode: "remote-api" as const,
           url: normalizedUrl.value,
           ...(apiKeyEnv !== undefined ? { apiKeyEnv: apiKeyEnv as string } : {}),
+          ...(typeof showAccountLabel === "boolean" ? { showAccountLabel } : {}),
           ...(modelIds ? { modelIds } : {}),
           ...switchField,
           ...intervalField,

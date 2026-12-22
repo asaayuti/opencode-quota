@@ -70,6 +70,7 @@ In `sidebar.providerOrder`, add `"---"` wherever you want a divider in the expan
 | `statusLine.detail` | `"auto"` | `auto`, `one`, `full`, `bar`, `reset`, `numbers`. |
 | `statusLine.width` | `0` | Whole number 0–1000. 0 uses all free space. |
 | `statusLine.autoScrollSeconds` | `0` | Whole number 0–600. 0 switches scrolling off. |
+| `statusLine.paging` | `true` | Hide overflowing providers behind `‹` and `+N ›` paging buttons on the GUI bottom strip. |
 | `statusLine.home` | `false` | Show the status line at the bottom of Home. |
 | `toast.afterReply` | `"low"` | `off`, `always`, or `low` (only while a shown limit is below `colors.warningBelow`). |
 | `toast.afterQuestion` | `false` | Show quota after a question. |
@@ -114,6 +115,7 @@ These settings apply across surfaces. JSON output never changes with them.
 | `words.detail` | `"summary"` | `detailed` includes supplementary rows. |
 | `words.onlyCurrentModel` | `false` | Show only providers serving the current model. |
 | `words.customProviderPrefix` | `true` | Prefix multiple custom providers with `Custom providers (...)`. `false` drops the prefix except on name clashes or partial errors. |
+| `words.alwaysShowAccount` | `false` | Show the active account name on the bottom bar, pills, and status line even when a provider has only one active account. |
 | `words.sessionTokens` | `"current"` | `current` counts this chat; `tree` adds its subagent sessions. |
 
 ### Providers

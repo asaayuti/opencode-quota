@@ -22,6 +22,8 @@ export type FetchError = { message: string; facts?: ErrorFacts };
 export type AccountResult = {
   name: string;
   accountLabel?: string;
+  /** Custom provider display name when `name` combines `${sourceLabel} (${loginAlias})`. */
+  sourceLabel?: string;
   login?: string;
   /** This login confirmed that its previous rows no longer apply. */
   empty?: true;

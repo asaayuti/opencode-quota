@@ -121,16 +121,23 @@ function surfaceRow(settings: Pick<SurfaceSettings, "colors">, facts: RowFacts):
   return { ...facts, level: barLevel(settings.colors, facts.percent, facts.paceLevel) };
 }
 
-function surfaceGroup(groups: Group[], group: Group, nowMs: number): Omit<SurfaceGroup, "rows"> {
+function surfaceGroup(
+  groups: Group[],
+  group: Group,
+  nowMs: number,
+  alwaysShowAccount = false,
+): Omit<SurfaceGroup, "rows"> {
   const error = errorWords(group, nowMs);
   const accounts = new Set(
-    groups.filter((other) => other.providerId === group.providerId).map((other) => other.account),
+    groups
+      .filter((other) => other.providerId === group.providerId && other.name === group.name)
+      .map((other) => other.account),
   ).size;
   return {
     id: group.id,
     providerId: group.providerId,
     name: group.name,
-    title: accounts > 1 ? group.title : compactName(group),
+    title: alwaysShowAccount || accounts > 1 ? group.title : compactName(group),
     ...(group.account === undefined ? {} : { account: group.account }),
     ...(error === undefined ? {} : { error }),
     unchecked: group.unchecked,
@@ -151,7 +158,7 @@ export function panelView(
   );
   const shown = visibleGroups(snapshot, settings, "sidebar", settings.words);
   const groups = shown.map((group) => ({
-    ...surfaceGroup(shown, group, nowMs),
+    ...surfaceGroup(shown, group, nowMs, settings.words.alwaysShowAccount),
     rows: group.rows.map((item) => surfaceRow(settings, rowFacts(item, group, place))),
   }));
   const tokens = settings.sidebar.sessionTokens ? snapshot.sessionTokens : undefined;
@@ -172,7 +179,7 @@ export function panelView(
 export function toastView(input: ToastInput): PanelView {
   const place = alwaysOnPlace(input, input.nowMs, "words", input.runsOut ? "runsOut" : undefined);
   const groups = input.groups.map((group) => ({
-    ...surfaceGroup(input.groups, group, input.nowMs),
+    ...surfaceGroup(input.groups, group, input.nowMs, input.words.alwaysShowAccount),
     rows: group.rows.map((item) => surfaceRow(input, rowFacts(item, group, place))),
   }));
   return input.sessionTokens
@@ -200,7 +207,7 @@ export function pickedGroups(
   return groups.map((group) => {
     const picked = pickRow(group, windowFor(settings[surface].window, group));
     return {
-      ...surfaceGroup(shown, group, nowMs),
+      ...surfaceGroup(shown, group, nowMs, settings.words.alwaysShowAccount),
       ...(picked ? { row: surfaceRow(settings, rowFacts(picked, group, rowPlace)) } : {}),
     };
   });
@@ -303,6 +310,7 @@ export function stripLayout(input: {
   room: number;
   start: number;
   detail: StripDetail | "auto";
+  paging?: boolean;
 }): StripLayout {
   const total = input.widths.full.length;
   const room = input.room > 0 ? input.room : Number.POSITIVE_INFINITY;
@@ -314,6 +322,7 @@ export function stripLayout(input: {
       ? input.detail
       : (STRIP_DETAILS.find((candidate) => sum(candidate) <= room) ?? "numbers");
   if (total === 0) return { detail, start: 0, count: 0, hiddenAfter: 0 };
+  if (input.paging === false) return { detail, start: 0, count: total, hiddenAfter: 0 };
   const start = Math.max(0, Math.min(input.start, total - 1));
   let used = start > 0 ? input.previous : 0;
   let count = 0;

@@ -2,8 +2,18 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { sanitizeSingleLineDisplayText } from "./display-sanitize.js";
 import { isRecord } from "./json-guards.js";
 import { chatgptAccountId, parseJwtPayload } from "./openai.js";
+
+function emailHandle(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = sanitizeSingleLineDisplayText(value);
+  if (!trimmed) return undefined;
+  const at = trimmed.indexOf("@");
+  const handle = at > 0 ? trimmed.slice(0, at).trim() : trimmed;
+  return handle || undefined;
+}
 
 export type CodexCliAuth = {
   /** A fixed display label. The actual directory can contain private information. */
@@ -16,6 +26,7 @@ export type CodexCliAuth = {
       sourceKey: "codex";
       accessToken: string;
       accountId?: string;
+      accountName?: string;
       expiresAt?: number;
     }
 );
@@ -62,12 +73,15 @@ export async function readCodexCliAuth(
   ) {
     return unavailable("Invalid Codex CLI expiry. Run `codex login`.");
   }
+  const idToken = typeof tokens?.id_token === "string" ? parseJwtPayload(tokens.id_token) : null;
+  const accountName = emailHandle(idToken?.email);
   return {
     state: "configured",
     sourceKey: "codex",
     location,
     accessToken,
     ...(accountId ? { accountId } : {}),
+    ...(accountName ? { accountName } : {}),
     ...(exp !== undefined ? { expiresAt: exp * 1000 } : {}),
   };
 }

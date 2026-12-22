@@ -13,7 +13,9 @@ import { resolveEnvTemplate } from "./env-template.js";
 import { asRecord, isRecord } from "./json-guards.js";
 import {
   type CredentialRow,
+  GENERIC_CREDENTIAL_LABELS,
   getCredentialDatabasePaths,
+  isIntegrationAutoLabel,
   readActiveCredentialRowsCached,
   readCredentialRows,
 } from "./opencode-auth.js";
@@ -72,6 +74,8 @@ export type ApiKeySource = `env:${string}` | "opencode.json" | "opencode.jsonc" 
 export interface ApiKeyResult {
   key: string;
   source: ApiKeySource;
+  label?: string;
+  integrationName?: string;
 }
 
 type ApiKeyLoginResult =
@@ -258,17 +262,29 @@ function loginReadOptions(spec: ApiKeySpec) {
 }
 
 /** The first stored login among `authKeys` that is a usable API key; others are skipped. */
-function extractStoredApiKey(
+function extractStoredApiKeyEntry(
   rows: readonly CredentialRow[],
   authKeys: readonly string[],
-): string | null {
+): Omit<ApiKeyResult, "source"> | null {
   for (const authKey of authKeys) {
-    const value = rows.find(
-      (row) => row.integrationId === authKey && row.registered !== false,
-    )?.value;
+    const row = rows.find(
+      (candidate) => candidate.integrationId === authKey && candidate.registered !== false,
+    );
+    const value = row?.value;
     const key = value?.key;
-    if (value?.type === "api" && typeof key === "string" && key.trim().length > 0) {
-      return key.trim();
+    if (row && value?.type === "api" && typeof key === "string" && key.trim().length > 0) {
+      const rawLabel = row.label.trim();
+      const label =
+        rawLabel &&
+        !GENERIC_CREDENTIAL_LABELS.has(rawLabel.toLowerCase()) &&
+        !isIntegrationAutoLabel(rawLabel, row.integrationName)
+          ? rawLabel
+          : undefined;
+      return {
+        key: key.trim(),
+        ...(label ? { label } : {}),
+        ...(row.integrationName ? { integrationName: row.integrationName } : {}),
+      };
     }
   }
   return null;
@@ -284,8 +300,8 @@ export async function resolveApiKey(
     firstOnly: true,
     checkRegistration: true,
   });
-  const key = extractStoredApiKey(rows, spec.authKeys ?? spec.providerKeys);
-  if (key) return { key, source: "opencode.db" };
+  const stored = extractStoredApiKeyEntry(rows, spec.authKeys ?? spec.providerKeys);
+  if (stored) return { ...stored, source: "opencode.db" };
 
   return resolveApiKeyFromEnvAndConfig(spec, directory);
 }

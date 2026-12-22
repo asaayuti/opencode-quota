@@ -84,6 +84,7 @@ export type Group = {
   title: string;
   name: string;
   account?: string;
+  sourceLabel?: string;
   rows: VisibleRow[];
   error?: QuotaError;
   /** True before the provider was ever checked. */
@@ -164,18 +165,22 @@ function groupsOf(provider: ProviderSnapshot, rows: VisibleRow[]): Group[] {
   if (accounts.length === 0) accounts.push(undefined);
   const several = accounts.length > 1;
   const unchecked = provider.checkedAtMs === undefined && provider.rows.length === 0;
-  const group = (account: string | undefined, own: VisibleRow[]): Group => ({
-    id:
-      several && account !== undefined
-        ? `${provider.providerId} (${account})`
-        : provider.providerId,
-    providerId: provider.providerId,
-    title: account ? `${provider.label} (${account})` : provider.label,
-    name: provider.label,
-    ...(account === undefined ? {} : { account }),
-    rows: own,
-    unchecked,
-  });
+  const group = (account: string | undefined, own: VisibleRow[]): Group => {
+    const sourceLabel = own[0]?.row.sourceLabel;
+    return {
+      id:
+        several && account !== undefined
+          ? `${provider.providerId} (${account})`
+          : provider.providerId,
+      providerId: provider.providerId,
+      title: account ? `${provider.label} (${account})` : provider.label,
+      name: provider.label,
+      ...(account === undefined ? {} : { account }),
+      ...(sourceLabel === undefined ? {} : { sourceLabel }),
+      rows: own,
+      unchecked,
+    };
+  };
   const groups = accounts
     .map((account) =>
       group(
@@ -231,24 +236,48 @@ export function visibleGroups(
   // Only a single account has the bare provider id, unless the collective prefix is turned off.
   // A partial failure may belong to a different custom source with no rows, so keep the collective
   // heading there; check collisions before mutating so duplicate custom names stay distinct.
+  const splitCustomAccount = (
+    group: Group,
+  ): { name: string; account: string; title: string } | undefined => {
+    const { sourceLabel, account } = group;
+    if (!sourceLabel || !account || !account.startsWith(`${sourceLabel} (`)) return undefined;
+    const match = /^(.+)\)(\s+\d+)?$/u.exec(account.slice(sourceLabel.length + 2));
+    if (!match?.[1]) return undefined;
+    const alias = `${match[1]}${match[2] ?? ""}`;
+    return { name: sourceLabel, account: alias, title: `${sourceLabel} (${alias})` };
+  };
   const canUnwrap = (group: Group) => {
     if (!group.account || group.error) return false;
-    const name = group.account.toLowerCase();
-    return !groups.some(
-      (other) =>
-        other !== group &&
-        (other.name.toLowerCase() === name ||
-          other.title.toLowerCase() === name ||
-          (other.providerId === "quota-providers" && other.account?.toLowerCase() === name)),
-    );
+    const split = splitCustomAccount(group);
+    const name = (split?.name ?? group.account).toLowerCase();
+    return !groups.some((other) => {
+      if (other === group) return false;
+      if (other.name.toLowerCase() === name || other.title.toLowerCase() === name) return true;
+      if (other.providerId !== "quota-providers") return false;
+      const otherSplit = splitCustomAccount(other);
+      if (split && otherSplit) {
+        return (
+          otherSplit.name.toLowerCase() === name &&
+          otherSplit.account.toLowerCase() === split.account.toLowerCase()
+        );
+      }
+      return (otherSplit?.name ?? other.account)?.toLowerCase() === name;
+    });
   };
   const customCandidates = words.customProviderPrefix
     ? groups.filter((group) => group.id === "quota-providers")
     : groups.filter((group) => group.providerId === "quota-providers");
   for (const custom of customCandidates.filter(canUnwrap)) {
-    custom.name = custom.account!;
-    custom.title = custom.account!;
-    delete custom.account;
+    const split = splitCustomAccount(custom);
+    if (split) {
+      custom.name = split.name;
+      custom.account = split.account;
+      custom.title = split.title;
+    } else {
+      custom.name = custom.account!;
+      custom.title = custom.account!;
+      delete custom.account;
+    }
   }
   return groups;
 }

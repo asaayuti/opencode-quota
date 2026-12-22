@@ -72,6 +72,7 @@ describe("quota report messages", () => {
         runsOut: false,
         onlyCurrentModel: false,
         customProviderPrefix: true,
+        alwaysShowAccount: false,
         sessionTokens: "current",
         rowNames: "short",
       },

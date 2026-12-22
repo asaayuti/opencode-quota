@@ -515,11 +515,12 @@ export type StatusInput = {
   runsOut?: boolean;
 };
 
-/** A provider's name on the status line: with its account only when it shows several. */
+/** A provider's name on the status line: with its account when alwaysShowAccount is on or it shows several. */
 function statusName(input: StatusInput, group: Group): string {
+  if (input.words.alwaysShowAccount) return group.title;
   const accounts = new Set(
     input.groups
-      .filter((other) => other.providerId === group.providerId)
+      .filter((other) => other.providerId === group.providerId && other.name === group.name)
       .map((other) => other.account),
   ).size;
   return accounts > 1 ? group.title : compactName(group);

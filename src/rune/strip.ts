@@ -71,7 +71,8 @@ export function strip(screen: Screen, view: RuneView, width: number, edit?: Stri
   const room = Math.max(1, Math.min(width - 24, limit ? limit * COLUMN : width));
   const separator = settings.layout.separator;
   const previous = 18;
-  const overflow = edit?.overflow;
+  const paging = settings.statusLine.paging;
+  const overflow = Boolean(edit?.overflow && paging);
   const next = points("+" + groups.length + " ›") + GAP;
   const widths = (level: StripDetail) =>
     groups.map((group) => item(settings, group, level, one).width);
@@ -86,8 +87,9 @@ export function strip(screen: Screen, view: RuneView, width: number, edit?: Stri
     separator: separator ? points(separator) + 2 * GAP : GAP,
     previous,
     next,
-    start: one ? 0 : screen.page,
+    start: one || !paging ? 0 : screen.page,
     detail: detail === "one" ? "full" : detail,
+    paging,
   });
   const end = page.start + page.count;
   if (!edit) screen.paged(page.hiddenAfter ? end : 0);

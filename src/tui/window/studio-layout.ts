@@ -19,6 +19,7 @@ export const FIELD_NAMES: Record<string, string> = {
   "statusLine.withSidebar": "Next to sidebar",
   "statusLine.home": "On Home screen",
   "statusLine.autoScrollSeconds": "Auto-scroll",
+  "statusLine.paging": "Overflow paging",
   "toast.seconds": "Duration",
   "toast.sessionTokens": "Session tokens",
   "layout.providerGap": "Gap between providers",

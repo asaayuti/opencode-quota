@@ -532,6 +532,126 @@ describe("view text", () => {
     ]);
   });
 
+  it("splits custom sourceLabel accounts on unwrap and shows single accounts when alwaysShowAccount is true", () => {
+    const customRow = (
+      account: string,
+      key: string,
+      sourceLabel?: string,
+      percentRemaining = 100,
+    ) => ({
+      ...row(`quota-providers.custom.${key}.free`, { account, label: "Free", percentRemaining }),
+      ...(sourceLabel ? { sourceLabel } : {}),
+    });
+    const custom = (rows: ReturnType<typeof customRow>[]) =>
+      provider("quota-providers", "Custom providers", rows);
+    const noPrefix = words({ customProviderPrefix: false });
+
+    // Unwraps TokenHarbor (asayutiexi1) cleanly into name + account, leaving literal labels intact.
+    const unwrapped = visibleGroups(
+      snapshot([
+        custom([
+          customRow("TokenHarbor (asayutiexi1)", "th", "TokenHarbor"),
+          customRow("ProxyAPI (EU)", "eu"),
+        ]),
+      ]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(
+      unwrapped.map((group) => ({ name: group.name, account: group.account, title: group.title })),
+    ).toEqual([
+      { name: "TokenHarbor", account: "asayutiexi1", title: "TokenHarbor (asayutiexi1)" },
+      { name: "ProxyAPI (EU)", account: undefined, title: "ProxyAPI (EU)" },
+    ]);
+
+    // Collision-numbered suffixes survive unwrapping.
+    const numbered = visibleGroups(
+      snapshot([custom([customRow("TokenHarbor (asayutiexi1) 2", "th2", "TokenHarbor")])]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(numbered[0]).toMatchObject({
+      name: "TokenHarbor",
+      account: "asayutiexi1 2",
+      title: "TokenHarbor (asayutiexi1 2)",
+    });
+
+    // Two custom providers sharing sourceLabel with distinct login aliases unwrap without prefix.
+    const siblings = visibleGroups(
+      snapshot([
+        custom([
+          customRow("TokenHarbor (asayutiexi1)", "th1", "TokenHarbor"),
+          customRow("TokenHarbor (asaayuti)", "th2", "TokenHarbor"),
+        ]),
+      ]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(siblings.map((group) => group.title)).toEqual([
+      "TokenHarbor (asayutiexi1)",
+      "TokenHarbor (asaayuti)",
+    ]);
+
+    // Collision between a sourceLabel custom provider and a bare custom provider is symmetric.
+    const colliding = visibleGroups(
+      snapshot([
+        custom([
+          customRow("TokenHarbor (asayutiexi1)", "th1", "TokenHarbor"),
+          customRow("TokenHarbor", "th2"),
+        ]),
+      ]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(colliding.map((group) => group.title)).toEqual([
+      "Custom providers (TokenHarbor (asayutiexi1))",
+      "Custom providers (TokenHarbor)",
+    ]);
+
+    // Single-account TUI status line hides the account by default and shows it when alwaysShowAccount is true.
+    const openai = provider("openai", "OpenAI", [
+      row("openai.week", { account: "Codex CLI, Plus", label: "Weekly", percentRemaining: 40 }),
+    ]);
+    const data = snapshot([
+      openai,
+      custom([customRow("TokenHarbor (asayutiexi1)", "th", "TokenHarbor")]),
+    ]);
+    const offInput = {
+      groups: visibleGroups(
+        data,
+        settings(),
+        "statusLine",
+        words({ customProviderPrefix: false, alwaysShowAccount: false }),
+      ),
+      layout: drawn.layout,
+      words: words({ customProviderPrefix: false, alwaysShowAccount: false }),
+      nowMs: NOW,
+      window: {},
+    };
+    expect(statusLayout(offInput, 200, 0, "numbers").shown.map(lineText)).toEqual([
+      "Codex CLI 40%",
+      "TokenHarbor 100%",
+    ]);
+    const onInput = {
+      ...offInput,
+      groups: visibleGroups(
+        data,
+        settings(),
+        "statusLine",
+        words({ customProviderPrefix: false, alwaysShowAccount: true }),
+      ),
+      words: words({ customProviderPrefix: false, alwaysShowAccount: true }),
+    };
+    expect(statusLayout(onInput, 200, 0, "numbers").shown.map(lineText)).toEqual([
+      "OpenAI (Codex CLI, Plus) 40%",
+      "TokenHarbor (asayutiexi1) 100%",
+    ]);
+  });
+
   it("draws the expanded sidebar with bars, percents, reset times and session tokens", () => {
     const lines = sidebarLines({
       groups: groups("sidebar"),

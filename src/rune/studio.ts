@@ -175,10 +175,16 @@ export function customize(
         "words.detail",
         "words.onlyCurrentModel",
         "words.customProviderPrefix",
+        "words.alwaysShowAccount",
       ]);
       rows.push(preset(s, "layout", rules), preset(s, "words", rules));
     } else if (surface === "statusLine")
-      fields(["layout.separator", "words.onlyCurrentModel", "words.customProviderPrefix"]);
+      fields([
+        "layout.separator",
+        "words.onlyCurrentModel",
+        "words.customProviderPrefix",
+        "words.alwaysShowAccount",
+      ]);
   } else {
     title =
       selection.state === "colors"

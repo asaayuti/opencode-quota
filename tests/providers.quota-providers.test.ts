@@ -695,4 +695,112 @@ describe("quota-providers aggregate provider", () => {
     expect(result.accounts.map((account) => account.login)).toEqual(["on-gateway"]);
     expect(result.debug.map((item) => item.key)).toEqual(["custom_on-gateway_check"]);
   });
+
+  it("includes credential labels with duplicate prefixes stripped and ignores generic labels", async () => {
+    const actual = await vi.importActual<typeof import("../src/lib/quota-providers-remote.js")>(
+      "../src/lib/quota-providers-remote.js",
+    );
+    runtimeMocks.resolveQuotaProviderApiKey.mockImplementation(actual.resolveQuotaProviderApiKey);
+    runtimeMocks.fetchRemoteQuotaProvider.mockResolvedValue({
+      success: true,
+      rows: [adapterRow("Free", { percentRemaining: 100 })],
+    });
+    const creds = new Map<string, { label: string; integrationName?: string }>([
+      ["tokenharbor", { label: "TokenHarbor asayutiexi1", integrationName: "TokenHarbor" }],
+      ["opencode-go", { label: "OpenCode Go asaayuti", integrationName: "OpenCode Go" }],
+      ["generic", { label: "API key", integrationName: "Generic" }],
+      ["auto", { label: "Auto 2", integrationName: "Auto" }],
+      ["exact", { label: "Exact", integrationName: "Other" }],
+      [
+        "long",
+        {
+          label: `Long ${"x".repeat(90)}`,
+          integrationName: "Long",
+        },
+      ],
+    ]);
+    const unbind = bindCredentialSource({
+      kind: "sqlite",
+      async readRows({ integrationIds }) {
+        return integrationIds.flatMap((integrationId) => {
+          const cred = creds.get(integrationId);
+          if (!cred) return [];
+          return [
+            {
+              id: `cred-${integrationId}`,
+              integrationId,
+              label: cred.label,
+              ...(cred.integrationName ? { integrationName: cred.integrationName } : {}),
+              active: true,
+              value: { type: "api", key: `key-${integrationId}` },
+            },
+          ];
+        });
+      },
+    });
+    try {
+      const definitions = [
+        { ...remote("th", "tokenharbor"), label: "TokenHarbor" },
+        { ...remote("ocf", "opencode-go"), label: "OpenCode Free" },
+        {
+          ...remote("ocf-hidden", "opencode-go"),
+          label: "OpenCode Local",
+          showAccountLabel: false,
+        },
+        { ...remote("gen", "generic"), label: "Generic" },
+        { ...remote("aut", "auto"), label: "Auto" },
+        { ...remote("ex", "exact"), label: "Exact" },
+        { ...remote("lng", "long"), label: "Long" },
+      ];
+      const result = await quotaProvidersProvider.fetch(
+        context(definitions, ["tokenharbor", "opencode-go", "generic", "auto", "exact", "long"]),
+      );
+      expect(
+        result.accounts.map(({ login, name, sourceLabel }) => ({ login, name, sourceLabel })),
+      ).toEqual([
+        { login: "th", name: "TokenHarbor (asayutiexi1)", sourceLabel: "TokenHarbor" },
+        { login: "ocf", name: "OpenCode Free (asaayuti)", sourceLabel: "OpenCode Free" },
+        { login: "ocf-hidden", name: "OpenCode Local", sourceLabel: undefined },
+        { login: "gen", name: "Generic", sourceLabel: undefined },
+        { login: "aut", name: "Auto", sourceLabel: undefined },
+        { login: "ex", name: "Exact", sourceLabel: undefined },
+        { login: "lng", name: `Long (${"x".repeat(73)})`, sourceLabel: "Long" },
+      ]);
+      // Credential labels must not leak into public /quota_status debug checks.
+      expect(JSON.stringify(result.debug)).not.toContain("asayutiexi1");
+      expect(JSON.stringify(result.debug)).not.toContain("asaayuti");
+    } finally {
+      unbind();
+    }
+  });
+
+  it("prefers the account returned by quota-v1 over the credential label unless showAccountLabel is false", async () => {
+    runtimeMocks.resolveQuotaProviderApiKey.mockResolvedValue({
+      key: "k",
+      label: "Fallback",
+      source: "opencode.db",
+      checkedPaths: [],
+      credentialDatabasePaths: [],
+    });
+    runtimeMocks.fetchRemoteQuotaProvider.mockResolvedValue({
+      success: true,
+      account: "AGY Claude/GPT asayutiexi1",
+      rows: [adapterRow("Weekly", { percentRemaining: 100 })],
+    });
+    const result = await quotaProvidersProvider.fetch(
+      context(
+        [
+          { ...remote("agy-shown", "agy-quota"), label: "AGY Claude/GPT" },
+          { ...remote("agy-hidden", "agy-quota"), label: "AGY Hidden", showAccountLabel: false },
+        ],
+        ["agy-quota"],
+      ),
+    );
+    expect(
+      result.accounts.map(({ login, name, sourceLabel }) => ({ login, name, sourceLabel })),
+    ).toEqual([
+      { login: "agy-shown", name: "AGY Claude/GPT (asayutiexi1)", sourceLabel: "AGY Claude/GPT" },
+      { login: "agy-hidden", name: "AGY Hidden", sourceLabel: undefined },
+    ]);
+  });
 });

@@ -218,6 +218,9 @@ export const en = {
   "setting.statusLine.autoScrollSeconds": "Scroll by itself",
   "setting.statusLine.autoScrollSeconds.description":
     "Seconds between steps on overflow (0 = off).",
+  "setting.statusLine.paging": "Overflow paging (+N ›)",
+  "setting.statusLine.paging.description":
+    "Hide extra providers behind ‹ and +N › buttons when the bottom bar overflows.",
   "setting.toast.afterReply": "After each reply",
   "setting.toast.afterQuestion": "After a question to you",
   "setting.toast.afterQuestion.description": "When the AI asks for input.",
@@ -279,6 +282,9 @@ export const en = {
   "setting.words.customProviderPrefix": "Custom providers prefix",
   "setting.words.customProviderPrefix.description":
     "Show 'Custom providers (...)' when several custom sources appear. Off keeps it only for name clashes or partial errors.",
+  "setting.words.alwaysShowAccount": "Always show account",
+  "setting.words.alwaysShowAccount.description":
+    "Show the active account name on the bottom bar, pills, and status line even when a provider has only one active account.",
   "setting.words.sessionTokens": "Session tokens count",
   "setting.providers.cursor.plan": "Cursor plan",
   "setting.providers.cursor.plan.description": "Shows included API budget as %.",

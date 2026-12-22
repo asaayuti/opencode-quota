@@ -82,6 +82,7 @@ export const DEFAULT_WORDS: Words = {
   detail: "summary",
   onlyCurrentModel: false,
   customProviderPrefix: true,
+  alwaysShowAccount: false,
   sessionTokens: "current",
 };
 

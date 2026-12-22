@@ -369,6 +369,77 @@ describe("GUI bottom strip", () => {
     // Not even the first fits: it still shows, cut at the edge.
     expect(layoutIn(20)).toEqual({ detail: "numbers", start: 0, count: 1, hiddenAfter: 2 });
     expect(layoutIn(20, 9).start).toBe(2);
+    // With paging off, every provider stays on the single row with no +N marker.
+    expect(
+      stripLayout({
+        widths,
+        separator: 10,
+        previous: 15,
+        next: 30,
+        room: 100,
+        start: 1,
+        detail: "full",
+        paging: false,
+      }),
+    ).toEqual({ detail: "full", start: 0, count: 3, hiddenAfter: 0 });
+  });
+
+  it("shows single-account names on pickedGroups only when words.alwaysShowAccount is true", () => {
+    const data: QuotaSnapshot = {
+      version: 6,
+      providers: [
+        providerSnapshot("openai", "OpenAI", [
+          row("openai.week", { account: "Codex CLI, Plus", label: "Weekly", percentRemaining: 40 }),
+        ]),
+        providerSnapshot("quota-providers", "Custom providers", [
+          {
+            ...row("quota-providers.custom.tokenharbor.Free", {
+              account: "TokenHarbor (asayutiexi1)",
+              label: "Free",
+              percentRemaining: 100,
+            }),
+            sourceLabel: "TokenHarbor",
+          },
+          {
+            ...row("quota-providers.custom.opencode-free.Est", {
+              account: "OpenCode Free (asaayuti)",
+              label: "Est.",
+              percentRemaining: 50,
+            }),
+            sourceLabel: "OpenCode Free",
+          },
+        ]),
+      ],
+    };
+    const hidden = pickedGroups(
+      data,
+      surfaceSettings(withValues({ "words.customProviderPrefix": false })),
+      "statusLine",
+      NOW,
+    );
+    expect(hidden.map((group) => group.title)).toEqual([
+      "Codex CLI",
+      "TokenHarbor",
+      "OpenCode Free",
+    ]);
+    expect(hidden.map((group) => group.account)).toEqual([
+      "Codex CLI, Plus",
+      "asayutiexi1",
+      "asaayuti",
+    ]);
+    const shown = pickedGroups(
+      data,
+      surfaceSettings(
+        withValues({ "words.customProviderPrefix": false, "words.alwaysShowAccount": true }),
+      ),
+      "statusLine",
+      NOW,
+    );
+    expect(shown.map((group) => group.title)).toEqual([
+      "OpenAI (Codex CLI, Plus)",
+      "TokenHarbor (asayutiexi1)",
+      "OpenCode Free (asaayuti)",
+    ]);
   });
 });
 

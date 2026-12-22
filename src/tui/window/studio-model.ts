@@ -283,6 +283,7 @@ export function searchStudio(studio: Studio, tab: string, id: string, snapshot?:
             "layout.providerGap",
             "words.onlyCurrentModel",
             "words.customProviderPrefix",
+            "words.alwaysShowAccount",
           ].includes(id)
         ? "sidebar"
         : surface,
