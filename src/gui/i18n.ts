@@ -357,7 +357,7 @@ export const en = {
   "option.words.percent.remaining": "58% remaining",
   "option.words.percent.bare": "58%",
   "option.words.percent.used": "42% used",
-  "option.words.reset.smart": "2h 14m · 5.1d",
+  "option.words.reset.smart": "2h 14m · 5d 3h",
   "option.words.reset.exact": "2h 14m · 5d 3h 20m",
   "option.words.reset.compact": "2h14m · 5d3h20m",
   "option.words.reset.short": "2h · 5d 3h",

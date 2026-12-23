@@ -108,7 +108,7 @@ describe("quota window: Limits", () => {
       percentRemaining: 60,
       resetsAt: at(3 * 1440 + 23 * 60 + 58),
     });
-    // The words default to smart times ("4.0d") and short row names ("7d").
+    // The words default to smart times ("3d 23h") and short row names ("7d").
     expect(limits([provider("anthropic", "Claude", [weekly])])[1]).toMatch(
       /^ {3}Weekly +[█░┃]+ {2}60% left {3}resets in 3d 23h 58m/u,
     );

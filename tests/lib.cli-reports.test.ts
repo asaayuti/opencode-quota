@@ -132,7 +132,7 @@ describe("CLI reports", () => {
 
       expect(report).toEqual({
         exitCode: 0,
-        stdout: "Z.ai Weekly         19% used      2.2d\n",
+        stdout: "Z.ai Weekly         19% used      2d 5h\n",
         stderr: "",
       });
     });

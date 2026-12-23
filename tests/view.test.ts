@@ -138,14 +138,14 @@ describe("view format", () => {
     { ms: 30_000, style: "exact", expected: "1m" },
     { ms: 0, style: "exact", expected: "now" },
     { ms: -MINUTE, style: "compact", expected: "now" },
-    // Smart: days with one decimal, then whole hours from 12 hours, each to the nearest.
-    { ms: (17 * 1440 + 4 * 60 + 6) * MINUTE, style: "smart", expected: "17.2d" },
-    { ms: (4 * 1440 + 11 * 60 + 58) * MINUTE, style: "smart", expected: "4.5d" },
-    { ms: (3 * 1440 + 23 * 60 + 58) * MINUTE, style: "smart", expected: "4.0d" },
-    { ms: (1440 + 2 * 60) * MINUTE, style: "smart", expected: "1.1d" },
-    { ms: (23 * 60 + 58) * MINUTE, style: "smart", expected: "1.0d" },
-    { ms: (23 * 60 + 10) * MINUTE, style: "smart", expected: "23h" },
-    { ms: (12 * 60 + 40) * MINUTE, style: "smart", expected: "13h" },
+    // Smart: days and hours, then hours and minutes, as two units.
+    { ms: (17 * 1440 + 4 * 60 + 6) * MINUTE, style: "smart", expected: "17d 4h" },
+    { ms: (4 * 1440 + 11 * 60 + 58) * MINUTE, style: "smart", expected: "4d 11h" },
+    { ms: (3 * 1440 + 23 * 60 + 58) * MINUTE, style: "smart", expected: "3d 23h" },
+    { ms: (1440 + 2 * 60) * MINUTE, style: "smart", expected: "1d 2h" },
+    { ms: (23 * 60 + 58) * MINUTE, style: "smart", expected: "23h 58m" },
+    { ms: (23 * 60 + 10) * MINUTE, style: "smart", expected: "23h 10m" },
+    { ms: (12 * 60 + 40) * MINUTE, style: "smart", expected: "12h 40m" },
     { ms: 12 * 60 * MINUTE, style: "smart", expected: "12h" },
     { ms: (11 * 60 + 59) * MINUTE, style: "smart", expected: "11h 59m" },
     { ms: 2 * 60 * MINUTE, style: "smart", expected: "2h" },
@@ -663,7 +663,7 @@ describe("view text", () => {
     expect(lines.map(lineText)).toEqual([
       "Claude",
       " 5h ████████████░░░░░░░░  58% 2h 14m",
-      " 7d ██░░░░░░░░░░░░░░░░░░  12%   3.2d",
+      " 7d ██░░░░░░░░░░░░░░░░░░  12%  3d 4h",
       "",
       "OpenCode Zen",
       " Balance  $1,240.50 left",
@@ -1115,7 +1115,7 @@ describe("view text", () => {
       window: {},
     }).map(lineText);
     expect(lines).toEqual([
-      "Claude    7d   ████  88% used    3.2d",
+      "Claude    7d   ████  88% used   3d 4h",
       // An error takes the reset's place, cut to the line.
       "Copilot…  30d  ██░░  60% used  Timed…",
       // A row without a reset time.
@@ -1176,7 +1176,7 @@ describe("view text", () => {
   });
 
   it.each([
-    { room: 200, level: "full", first: "Claude █░░░░ 12% 3.2d", shown: 3 },
+    { room: 200, level: "full", first: "Claude █░░░░ 12% 3d 4h", shown: 3 },
     { room: 75, level: "bar", first: "Claude █░░░░ 12%", shown: 3 },
     { room: 70, level: "numbers", first: "Claude 12%", shown: 3 },
     { room: 40, level: "numbers", first: "Claude 12%", shown: 1 },
@@ -1249,7 +1249,7 @@ describe("view text", () => {
   });
 
   it("draws the one-provider status line with a big bar", () => {
-    expect(lineText(bigStatusLine(statusInput())!)).toBe("Claude 7d █░░░░░░░░░ 12% left · 3.2d");
+    expect(lineText(bigStatusLine(statusInput())!)).toBe("Claude 7d █░░░░░░░░░ 12% left · 3d 4h");
     // Without a percent row it shows the error (or value) instead of a bar.
     expect(lineText(bigStatusLine(statusInput([ROUTER]))!)).toBe("OpenRouter Sign in again");
     expect(bigStatusLine(statusInput([]))).toBeUndefined();
@@ -1277,16 +1277,16 @@ describe("view text", () => {
       sidebar: [
         "Claude",
         " 5h ████████████░░░░░░░░  58% 2h 14m",
-        " 7d ██░░░░░░░░░░░░░░░░░░  12%   3.2d",
-        "    runs out in 13h",
+        " 7d ██░░░░░░░░░░░░░░░░░░  12%  3d 4h",
+        "    runs out in 12h 33m",
       ],
       off: 3,
-      collapsed: ["Claude    7d   █░░░░░░░░░  12%    3.2d", "          runs out in 13h"],
-      status: "Claude █░░░░ 12% 3.2d (runs out in 13h)",
-      big: "Claude 7d █░░░░░░░░░ 12% left · 3.2d · runs out in 13h",
+      collapsed: ["Claude    7d   █░░░░░░░░░  12%   3d 4h", "          runs out in 12h 33m"],
+      status: "Claude █░░░░ 12% 3d 4h (runs out in 12h 33m)",
+      big: "Claude 7d █░░░░░░░░░ 12% left · 3d 4h · runs out in 12h 33m",
       plain: [
         "Claude 5h           58% left      2h 14m",
-        "Claude Weekly       12% left      3.2d  runs out in 13h",
+        "Claude Weekly       12% left      3d 4h  runs out in 12h 33m",
       ],
     });
   });
@@ -1316,33 +1316,33 @@ describe("view text", () => {
       plain: plainLines({ ...base, groups: groups("toast", [CLAUDE]) }),
     }).toMatchInlineSnapshot(`
       {
-        "big": "Claude 7d █████████░ 88% used · 3.2d",
+        "big": "Claude 7d █████████░ 88% used · 3d 4h",
         "collapsed": [
-          "Claude    7d   ██████░  88% used    3.2d",
+          "Claude    7d   ██████░  88% used   3d 4h",
         ],
         "collapsedTitle": "▶ Quota (1 provider)",
         "detailed": [
           "Claude",
           "5h                                              2h 14m",
           "██████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░  42% used",
-          "7d                                                3.2d",
+          "7d                                               3d 4h",
           "███████████████████████████████████████░░░░░  88% used",
         ],
         "grouped": [
           "Claude",
           "  5h ████████░░░░░░░░░░░░  42% used  2h 14m",
-          "  7d ██████████████████░░  88% used  3.2d",
+          "  7d ██████████████████░░  88% used  3d 4h",
         ],
         "plain": [
           "Claude 5h           42% used      2h 14m",
-          "Claude Weekly       88% used      3.2d",
+          "Claude Weekly       88% used      3d 4h",
         ],
         "sidebar": [
           "Claude",
           " 5h ████████░░░░░░░░░░░░  42% 2h 14m",
-          " 7d ██████████████████░░  88%   3.2d",
+          " 7d ██████████████████░░  88%  3d 4h",
         ],
-        "status": "Claude ████░ 88% used 3.2d",
+        "status": "Claude ████░ 88% used 3d 4h",
         "title": "▼ Quota used",
       }
     `);
@@ -1382,8 +1382,8 @@ describe("view text", () => {
     expect(lines).toEqual([
       "Claude",
       "  5h  ████████████░░░░░░░░  58% left  2h 14m",
-      "  7d  ██░░░░░░░░░░░░░░░░░░  12% left  3.2d",
-      "      runs out in 13h",
+      "  7d  ██░░░░░░░░░░░░░░░░░░  12% left  3d 4h",
+      "      runs out in 12h 33m",
       "OpenCode Zen",
       // A row without a bar: its value 2 columns after a name longer than the name column.
       "  Balance  $1,240.50 left",
@@ -1403,9 +1403,9 @@ describe("view text", () => {
       "Claude",
       `5h${" ".repeat(46)}2h 14m`,
       `${"█".repeat(26)}${"░".repeat(18)}  58% left`,
-      `7d${" ".repeat(48)}3.2d`,
+      `7d${" ".repeat(47)}3d 4h`,
       `${"█".repeat(5)}${"░".repeat(39)}  12% left`,
-      "runs out in 13h",
+      "runs out in 12h 33m",
       "",
       "OpenCode Zen",
       `Balance${" ".repeat(33)}$1,240.50 left`,
@@ -1435,23 +1435,23 @@ describe("view text", () => {
     expect(narrow).toEqual({
       grouped: [
         "Copilot",
-        "  Premium…  ██████░░  80% left  18.4d",
+        "  Premium…  ██████░  80% left  18d 10h",
         "Claude",
-        "  5h        █████░░░  58% left  2h 14m",
-        "  7d        █░░░░░░░  12% left  3.2d",
-        "            runs out in 13h",
+        "  5h        ████░░░  58% left  2h 14m",
+        "  7d        █░░░░░░  12% left  3d 4h",
+        "            runs out in 12h 33m",
       ],
       detailed: [
         "Copilot",
-        `Premium requests${" ".repeat(17)}18.4d`,
+        `Premium requests${" ".repeat(15)}18d 10h`,
         `${"█".repeat(22)}${"░".repeat(6)}  80% left`,
         "",
         "Claude",
         `5h${" ".repeat(30)}2h 14m`,
         `${"█".repeat(16)}${"░".repeat(12)}  58% left`,
-        `7d${" ".repeat(32)}3.2d`,
+        `7d${" ".repeat(31)}3d 4h`,
         `${"█".repeat(3)}${"░".repeat(25)}  12% left`,
-        "runs out in 13h",
+        "runs out in 12h 33m",
       ],
     });
     for (const room of [38, 30, 22]) {
@@ -1465,8 +1465,8 @@ describe("view text", () => {
     expect(toast("grouped", 24, [CLAUDE])).toEqual([
       "Claude",
       "  5h  58% left  2h 14m",
-      "  7d  12% left  3.2d",
-      "     runs out in 13h",
+      "  7d  12% left  3d 4h",
+      "     runs out in 12h 33m",
     ]);
   });
 
@@ -1476,12 +1476,12 @@ describe("view text", () => {
       grouped: toast("grouped", 54, [CLAUDE], barsOff),
       detailed: toast("detailed", 54, [CLAUDE], barsOff),
     }).toEqual({
-      grouped: ["Claude", "  5h  58% left  2h 14m", "  7d  12% left  3.2d"],
+      grouped: ["Claude", "  5h  58% left  2h 14m", "  7d  12% left  3d 4h"],
       detailed: [
         "Claude",
         `5h${" ".repeat(46)}2h 14m`,
         "58% left".padStart(54),
-        `7d${" ".repeat(48)}3.2d`,
+        `7d${" ".repeat(47)}3d 4h`,
         "12% left".padStart(54),
       ],
     });
@@ -1504,16 +1504,16 @@ describe("view text", () => {
       sidebar: [
         "Claude",
         " 5h     ████████████░░░░░░░░  58% 2h 14m",
-        " Weekly ██░░░░░░░░░░░░░░░░░░  12%   3.2d",
+        " Weekly ██░░░░░░░░░░░░░░░░░░  12%  3d 4h",
       ],
-      collapsed: ["Claude    Wee… █░░░░░░░░░  12%    3.2d"],
-      statusLine: "Claude Weekly █░░░░░░░░░ 12% left · 3.2d",
-      grouped: ["Claude", "  5h     ██░  58% left  2h 14m", "  Weekly ░░░  12% left  3.2d"],
+      collapsed: ["Claude    Wee… █░░░░░░░░░  12%   3d 4h"],
+      statusLine: "Claude Weekly █░░░░░░░░░ 12% left · 3d 4h",
+      grouped: ["Claude", "  5h     ██░  58% left  2h 14m", "  Weekly ░░░  12% left  3d 4h"],
       detailed: [
         "Claude",
         `5h${" ".repeat(22)}2h 14m`,
         `${"█".repeat(12)}${"░".repeat(8)}  58% left`,
-        `Weekly${" ".repeat(20)}3.2d`,
+        `Weekly${" ".repeat(19)}3d 4h`,
         `${"█".repeat(2)}${"░".repeat(18)}  12% left`,
       ],
     });
@@ -1529,7 +1529,7 @@ describe("view text", () => {
       }),
     ).toEqual([
       "Claude 5h           58% left      2h 14m",
-      "Claude Weekly       12% left      3.2d",
+      "Claude Weekly       12% left      3d 4h",
       "OpenCode Zen Balan… $1,240.50 left",
       "OpenRouter          Sign in again",
       "Session  12.3K in · 2.10K out",
@@ -1639,7 +1639,7 @@ describe("expanded sidebar dividers", () => {
       "opencode",
       "opencode.balance",
     ]);
-    expect(lineText(lines[4])).toContain("runs out in 13h");
+    expect(lineText(lines[4])).toContain("runs out in 12h 33m");
     display.sidebar.hidden.push("anthropic", "opencode");
     expect(sidebarPanel(data, display, view).lines).toEqual([]);
   });
