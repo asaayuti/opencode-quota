@@ -207,6 +207,23 @@ describe("quotaProviders schema", () => {
     },
   );
 
+  it("validates showAccountLabel as a boolean on remote-api definitions", () => {
+    for (const showAccountLabel of [true, false]) {
+      expect(
+        validateQuotaProviders([quotaProvider({ showAccountLabel })]).value?.[0],
+      ).toMatchObject({ showAccountLabel });
+    }
+    for (const showAccountLabel of ["false", 0, null]) {
+      expect(validateQuotaProviders([quotaProvider({ showAccountLabel })]).issues).toContainEqual({
+        key: "quotaProviders[0].showAccountLabel",
+        message: "expected true or false",
+      });
+    }
+    expect(
+      validateQuotaProviders([localQuotaProvider({ showAccountLabel: false })]).issues.length,
+    ).toBeGreaterThan(0);
+  });
+
   // Built-in providers of 4.x and 5.x that this version does not have.
   it.each(["chutes", "kilo", "nanogpt", "nano-gpt", "synthetic"])(
     "accepts a custom provider with the id %s",

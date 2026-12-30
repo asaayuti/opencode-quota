@@ -75,6 +75,7 @@ export const SETTINGS_SCHEMA = {
   "statusLine.detail": choice(["auto", "one", "full", "bar", "reset", "numbers"], "auto"),
   "statusLine.width": { ...whole(0, 1000), default: 0 },
   "statusLine.autoScrollSeconds": { ...whole(0, 600), default: 0 },
+  "statusLine.paging": bool(true),
   "statusLine.home": bool(false),
   "toast.show": bool(true),
   "toast.runsOut": bool(true),
@@ -135,7 +136,7 @@ export const SETTINGS_SCHEMA = {
    */
   "words.percent": choice(["left", "remaining", "bare", "used"], "left"),
   /**
-   * "4.5d" (smart), "2h 14m", "2h14m", "2h", "2.2h" (with `resetDecimals`), or "percent": the
+   * "5d 3h" (smart), "2h 14m", "2h14m", "2h", "2.2h" (with `resetDecimals`), or "percent": the
    * share of the window's time left (used, with `percent` "used"), then the time in its largest
    * unit ("58%/91% 4d"); that time alone when the window's start is unknown.
    */
@@ -154,6 +155,8 @@ export const SETTINGS_SCHEMA = {
   "words.onlyCurrentModel": bool(false),
   /** Prefix multiple custom providers with "Custom providers (...)". Off keeps it on clashes or partial errors. */
   "words.customProviderPrefix": bool(true),
+  /** Always show the active account name on single-account surfaces such as the status line and bottom strip. */
+  "words.alwaysShowAccount": bool(false),
   /** Session tokens of this session, or with its subagents. */
   "words.sessionTokens": choice(["current", "tree"], "current"),
   "providers.off": { kind: "providers", default: [] },

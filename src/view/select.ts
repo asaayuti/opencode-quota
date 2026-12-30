@@ -87,6 +87,7 @@ export type Group = {
   title: string;
   name: string;
   account?: string;
+  sourceLabel?: string;
   rows: VisibleRow[];
   error?: QuotaError;
   /** True before the provider was ever checked. */
@@ -185,18 +186,22 @@ function groupsOf(provider: ProviderSnapshot, rows: VisibleRow[]): Group[] {
   if (accounts.length === 0) accounts.push(undefined);
   const several = accounts.length > 1;
   const unchecked = provider.checkedAtMs === undefined && provider.rows.length === 0;
-  const group = (account: string | undefined, own: VisibleRow[]): Group => ({
-    id:
-      several && account !== undefined
-        ? `${provider.providerId} (${account})`
-        : provider.providerId,
-    providerId: provider.providerId,
-    title: account ? `${provider.label} (${account})` : provider.label,
-    name: provider.label,
-    ...(account === undefined ? {} : { account }),
-    rows: own,
-    unchecked,
-  });
+  const group = (account: string | undefined, own: VisibleRow[]): Group => {
+    const sourceLabel = own[0]?.row.sourceLabel;
+    return {
+      id:
+        several && account !== undefined
+          ? `${provider.providerId} (${account})`
+          : provider.providerId,
+      providerId: provider.providerId,
+      title: account ? `${provider.label} (${account})` : provider.label,
+      name: provider.label,
+      ...(account === undefined ? {} : { account }),
+      ...(sourceLabel === undefined ? {} : { sourceLabel }),
+      rows: own,
+      unchecked,
+    };
+  };
   const groups = accounts
     .map((account) =>
       group(
@@ -210,6 +215,54 @@ function groupsOf(provider: ProviderSnapshot, rows: VisibleRow[]): Group[] {
   // Every row hidden: the error still shows, on a line of the provider's own.
   const [first = group(several ? undefined : accounts[0], []), ...rest] = groups;
   return [{ ...first, error: provider.error }, ...rest];
+}
+
+function customDefinitionId(rowId: string): string | undefined {
+  const prefix = "quota-providers.custom.";
+  if (!rowId.startsWith(prefix)) return undefined;
+  const rest = rowId.slice(prefix.length);
+  const dot = rest.indexOf(".");
+  return dot > 0 ? rest.slice(0, dot) : undefined;
+}
+
+/**
+ * A custom definition's own `providerOrder` slot, `quota-providers#<definition id>`, so it can
+ * be placed around built-in providers instead of moving with every other custom definition.
+ */
+export function customGroupSlotId(group: Pick<Group, "providerId" | "rows">): string | undefined {
+  if (group.providerId !== "quota-providers") return undefined;
+  for (const { row } of group.rows) {
+    const definition = customDefinitionId(row.id);
+    if (definition) return `quota-providers#${definition}`;
+  }
+  return undefined;
+}
+
+/** The custom definition slots a snapshot provider has, for recognising saved orders. */
+export function customGroupSlotIds(
+  provider: Pick<ProviderSnapshot, "providerId" | "rows">,
+): string[] {
+  if (provider.providerId !== "quota-providers") return [];
+  const ids = new Set<string>();
+  for (const row of provider.rows) {
+    const definition = customDefinitionId(row.id);
+    if (definition) ids.add(`quota-providers#${definition}`);
+  }
+  return [...ids];
+}
+
+function orderedGroups(groups: readonly Group[], order: readonly string[]): Group[] {
+  if (order.length === 0) return [...groups];
+  const rank = new Map(order.map((id, index) => [id, index]));
+  return groups
+    .map((group, index) => {
+      const slot = customGroupSlotId(group);
+      const placed =
+        (slot === undefined ? undefined : rank.get(slot)) ?? rank.get(group.providerId);
+      return { group, index, rank: placed ?? order.length + index };
+    })
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ group }) => group);
 }
 
 /**
@@ -229,11 +282,7 @@ export function visibleGroups(
   if (resets?.format === "off") hidden.add("openai.reset_credits");
   const currentModel = words.onlyCurrentModel ? snapshot.currentModelProviderIds : undefined;
   const rowPrefixes = words.onlyCurrentModel ? snapshot.currentModelRowPrefixes : undefined;
-  const providers = ordered(
-    snapshot.providers,
-    (provider) => provider.providerId,
-    shown.providerOrder,
-  ).filter(
+  const providers = snapshot.providers.filter(
     (provider) =>
       !hidden.has(provider.providerId) &&
       (currentModel === undefined || currentModel.includes(provider.providerId)),
@@ -265,27 +314,51 @@ export function visibleGroups(
   // Only a single account has the bare provider id, unless the collective prefix is turned off.
   // A partial failure may belong to a different custom source with no rows, so keep the collective
   // heading there; check collisions before mutating so duplicate custom names stay distinct.
+  const splitCustomAccount = (
+    group: Group,
+  ): { name: string; account: string; title: string } | undefined => {
+    const { sourceLabel, account } = group;
+    if (!sourceLabel || !account || !account.startsWith(`${sourceLabel} (`)) return undefined;
+    const match = /^(.+)\)(\s+\d+)?$/u.exec(account.slice(sourceLabel.length + 2));
+    if (!match?.[1]) return undefined;
+    const alias = `${match[1]}${match[2] ?? ""}`;
+    return { name: sourceLabel, account: alias, title: `${sourceLabel} (${alias})` };
+  };
   const canUnwrap = (group: Group) => {
     if (!group.account || group.error) return false;
-    const name = group.account.toLowerCase();
-    return !groups.some(
-      (other) =>
-        other !== group &&
-        (other.name.toLowerCase() === name ||
-          other.title.toLowerCase() === name ||
-          (other.providerId === "quota-providers" && other.account?.toLowerCase() === name)),
-    );
+    const split = splitCustomAccount(group);
+    const name = (split?.name ?? group.account).toLowerCase();
+    return !groups.some((other) => {
+      if (other === group) return false;
+      if (other.name.toLowerCase() === name || other.title.toLowerCase() === name) return true;
+      if (other.providerId !== "quota-providers") return false;
+      const otherSplit = splitCustomAccount(other);
+      if (split && otherSplit) {
+        return (
+          otherSplit.name.toLowerCase() === name &&
+          otherSplit.account.toLowerCase() === split.account.toLowerCase()
+        );
+      }
+      return (otherSplit?.name ?? other.account)?.toLowerCase() === name;
+    });
   };
   const customCandidates =
     words.customProviderPrefix !== false
       ? groups.filter((group) => group.id === "quota-providers")
       : groups.filter((group) => group.providerId === "quota-providers");
   for (const custom of customCandidates.filter(canUnwrap)) {
-    custom.name = custom.account!;
-    custom.title = custom.account!;
-    delete custom.account;
+    const split = splitCustomAccount(custom);
+    if (split) {
+      custom.name = split.name;
+      custom.account = split.account;
+      custom.title = split.title;
+    } else {
+      custom.name = custom.account!;
+      custom.title = custom.account!;
+      delete custom.account;
+    }
   }
-  return groups;
+  return orderedGroups(groups, shown.providerOrder);
 }
 
 /**

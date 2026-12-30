@@ -516,11 +516,12 @@ export type StatusInput = {
   runsOut?: boolean;
 };
 
-/** A provider's name on the status line: with its account only when it shows several. */
+/** A provider's name on the status line: with its account when alwaysShowAccount is on or it shows several. */
 function statusName(input: StatusInput, group: Group): string {
+  if (input.words.alwaysShowAccount) return group.title;
   const accounts = new Set(
     input.groups
-      .filter((other) => other.providerId === group.providerId)
+      .filter((other) => other.providerId === group.providerId && other.name === group.name)
       .map((other) => other.account),
   ).size;
   return accounts > 1 ? group.title : compactName(group);
@@ -956,7 +957,7 @@ export function toastLines(input: ToastInput): Line[] {
 /**
  * A quota toast's rows as sentences for a window, which draws text in a proportional font and
  * may join lines: one per provider account, "Claude (work): 5h 80% left 2h 14m · Weekly 60% left
- * 3.2d.", its error or "not checked yet" first, then the session's tokens. No padding or bars.
+ * 3d 5h.", its error or "not checked yet" first, then the session's tokens. No padding or bars.
  */
 export function toastSentences(input: ToastInput): string[] {
   const named = groupFacts(input.groups, alwaysOnPlace(input, "words"));

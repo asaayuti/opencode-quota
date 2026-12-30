@@ -59,6 +59,8 @@ export type QuotaProviderAuthSource = "env" | "opencode.json" | "opencode.jsonc"
 
 export interface QuotaProviderAuthResolution {
   key?: string;
+  label?: string;
+  integrationName?: string;
   source: QuotaProviderAuthSource | null;
   checkedPaths: string[];
   credentialDatabasePaths: string[];
@@ -77,7 +79,7 @@ export type RemoteFailureOutcome =
   | "network_error";
 
 type ParsedReply =
-  | { success: true; rows: ProviderRow[]; rowErrors?: string[] }
+  | { success: true; rows: ProviderRow[]; rowErrors?: string[]; account?: string }
   | { success: false; error: string };
 
 /**
@@ -85,7 +87,7 @@ type ParsedReply =
  * or why there are none: the words, the outcome, and the request's facts when it gave them.
  */
 export type RemoteQuotaProviderResult =
-  | { success: true; rows: ProviderRow[]; rowErrors?: string[] }
+  | { success: true; rows: ProviderRow[]; rowErrors?: string[]; account?: string }
   | { success: false; error: string; outcome: RemoteFailureOutcome; facts?: ErrorFacts };
 
 function boundedDisplayText(value: unknown, maxCodePoints: number): string | null {
@@ -113,6 +115,8 @@ export async function resolveQuotaProviderApiKey(
   const resolved = await resolveApiKey(spec, directory);
   return {
     ...(resolved ? { key: resolved.key } : {}),
+    ...(resolved?.label ? { label: resolved.label } : {}),
+    ...(resolved?.integrationName ? { integrationName: resolved.integrationName } : {}),
     // Custom providers report every environment variable source as plain "env".
     source: !resolved
       ? null
@@ -200,7 +204,7 @@ function parseQuotaV1(body: unknown): ParsedReply {
   const invalid = { success: false, error: "Invalid quota-v1 response" } as const;
   if (
     !isRecord(body) ||
-    !hasOnlyKeys(body, ["version", "entries"]) ||
+    !hasOnlyKeys(body, ["version", "entries", "account"]) ||
     body.version !== "quota-v1" ||
     !Array.isArray(body.entries) ||
     body.entries.length < 1 ||
@@ -208,6 +212,11 @@ function parseQuotaV1(body: unknown): ParsedReply {
   ) {
     return invalid;
   }
+  const account =
+    body.account === undefined
+      ? undefined
+      : boundedDisplayText(body.account, LABEL_MAX_CODE_POINTS);
+  if (account === null) return invalid;
 
   const rows: ProviderRow[] = [];
   for (const raw of body.entries) {
@@ -215,7 +224,7 @@ function parseQuotaV1(body: unknown): ParsedReply {
     if (!row) return invalid;
     rows.push(row);
   }
-  return { success: true, rows };
+  return { success: true, rows, ...(account ? { account } : {}) };
 }
 
 type JsonV1Resolved<T> = { ok: true; value: T } | { ok: false; issue: string };

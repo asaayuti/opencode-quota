@@ -61,6 +61,7 @@ const EXPECTED = {
     detail: "auto",
     width: 0,
     autoScrollSeconds: 0,
+    paging: true,
     home: false,
   },
   toast: {
@@ -116,6 +117,7 @@ const EXPECTED = {
     detail: "summary",
     onlyCurrentModel: false,
     customProviderPrefix: true,
+    alwaysShowAccount: false,
     sessionTokens: "current",
   },
   providers: {

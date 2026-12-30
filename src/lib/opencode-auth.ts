@@ -137,13 +137,20 @@ let lastListError: { at: number; detail: string } | undefined;
  * imported from the legacy auth.json. They say nothing about the account, so
  * they must not appear in headers like `[OpenAI OAuth]`.
  */
-const GENERIC_CREDENTIAL_LABELS: ReadonlySet<string> = new Set(["default", "oauth", "api key"]);
+export const GENERIC_CREDENTIAL_LABELS: ReadonlySet<string> = new Set([
+  "default",
+  "oauth",
+  "api key",
+]);
 
 /**
  * Whether `label` is the name OpenCode itself gives an unnamed login: the
  * integration's registered name, numbered `"<name> 2"` for the second login.
  */
-function isIntegrationAutoLabel(label: string, integrationName: string | undefined): boolean {
+export function isIntegrationAutoLabel(
+  label: string,
+  integrationName: string | undefined,
+): boolean {
   const name = integrationName?.trim().toLowerCase();
   if (!name) return false;
   const candidate = label.toLowerCase();

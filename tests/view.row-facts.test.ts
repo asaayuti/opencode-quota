@@ -124,7 +124,7 @@ describe("row facts", () => {
   const WEEK = at(3 * 1440 + 23 * 60 + 58);
   const decimals = { words: words({ reset: "decimal", resetDecimals: 2 }) };
   it.each([
-    { resetsAt: WEEK, change: {}, reset: "4.0d", short: "3d 23h" },
+    { resetsAt: WEEK, change: {}, reset: "3d 23h", short: "3d 23h" },
     { resetsAt: WEEK, change: { times: "exact" }, reset: "3d 23h 58m", short: "3d 23h" },
     { resetsAt: at(134), change: decimals, reset: "2.23h", short: "2h" },
     { resetsAt: at(-5), change: {}, reset: "now", short: "now" },

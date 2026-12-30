@@ -246,7 +246,7 @@ describe("loadSettings", () => {
       {
         key: "words",
         message:
-          "unknown setting (key 1); valid in words: percent, reset, resetDecimals, rowNames, detail, onlyCurrentModel, customProviderPrefix, sessionTokens",
+          "unknown setting (key 1); valid in words: percent, reset, resetDecimals, rowNames, detail, onlyCurrentModel, customProviderPrefix, alwaysShowAccount, sessionTokens",
       },
       { key: "providers.checking", message: "expected an object" },
     ]);

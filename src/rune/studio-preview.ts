@@ -1,6 +1,7 @@
 import { en } from "../gui/i18n.js";
 import { ROLE_THEME, SIDEBAR_DIVIDER_ID } from "../settings/display.js";
 import { PREVIEWS, type Item, type Source, type Target } from "../tui/window/studio-model.js";
+import { customGroupSlotIds } from "../view/select.js";
 import { sidebarTitle, toastInput, toastSentences } from "../view/text.js";
 import type { Editors } from "./controls.js";
 import type { RuneNode, RuneView } from "./host-types.js";
@@ -380,7 +381,9 @@ export function preview(s: Studio, editors: Editors, view: RuneView) {
       );
     }
   }
-  const known = new Set(snapshot?.providers.map((p) => p.providerId));
+  const known = new Set(
+    snapshot?.providers.flatMap((p) => [p.providerId, ...customGroupSlotIds(p)]),
+  );
   const saved = s.state.draft()?.saved()?.providers ?? [];
   const { providerOrder, hidden, rowOrder } = settings[surface];
   const offline = [

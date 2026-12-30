@@ -127,6 +127,17 @@ describe.runIf(process.platform !== "win32")("local agy process", () => {
     ]);
   });
 
+  it("reads the signed-in handle from agy login --status when available", async () => {
+    const { log } = shim(`if [ "$1" = "login" ]; then
+  echo "Signed in as asayutiexi1@gmail.com (Google OAuth)."
+  exit 0
+fi
+echo '${usage}'`);
+    const result = await fetchRows(provider);
+    expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["usage", "--json"]);
+    expect(result.rows.map((row) => row.account)).toEqual(Array(4).fill("asayutiexi1"));
+  });
+
   it.each(["error: unknown command 'usage'", 'Error: unexpected argument "usage".'])(
     "falls back to -p /usage --output-format json on older agy (%s)",
     async (errorLine) => {

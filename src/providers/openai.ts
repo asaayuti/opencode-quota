@@ -353,11 +353,12 @@ export const openaiProvider: QuotaProvider = {
             };
           }
           const plan = result.label.match(/^OpenAI \((.*)\)$/u)?.[1];
+          const parts = ["Codex CLI", plan, cli.accountName].filter(Boolean);
           return {
             rows: quotaWindowRows(result),
             errors: [],
             accountLabel: boundedOpenAIAccountLabel(row.label, plan, "Codex CLI"),
-            fallbackName: `OpenAI (Codex CLI${plan ? `, ${plan}` : ""})`,
+            fallbackName: `OpenAI (${parts.join(", ")})`,
           };
         }
         if (row.value.type === "api") {

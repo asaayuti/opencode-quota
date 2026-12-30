@@ -121,6 +121,11 @@ function checkRow(providerId: string, value: unknown): QuotaRow | string {
     const withoutPlan = cleanText(value.accountWithoutPlan, LABEL_MAX_CODE_POINTS);
     if (withoutPlan) row.accountWithoutPlan = withoutPlan;
   }
+  if (value.sourceLabel !== undefined) {
+    const sourceLabel = cleanText(value.sourceLabel, LABEL_MAX_CODE_POINTS);
+    if (!sourceLabel) return "invalid sourceLabel";
+    row.sourceLabel = sourceLabel;
+  }
   if (value.window !== undefined) {
     if (!isQuotaWindow(value.window)) return "invalid window";
     row.window = value.window;

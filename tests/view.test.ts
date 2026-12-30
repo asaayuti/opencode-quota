@@ -178,14 +178,14 @@ describe("view format", () => {
     { ms: 30_000, style: "exact", expected: "1m" },
     { ms: 0, style: "exact", expected: "now" },
     { ms: -MINUTE, style: "compact", expected: "now" },
-    // Smart: days with one decimal, then whole hours from 12 hours, each to the nearest.
-    { ms: (17 * 1440 + 4 * 60 + 6) * MINUTE, style: "smart", expected: "17.2d" },
-    { ms: (4 * 1440 + 11 * 60 + 58) * MINUTE, style: "smart", expected: "4.5d" },
-    { ms: (3 * 1440 + 23 * 60 + 58) * MINUTE, style: "smart", expected: "4.0d" },
-    { ms: (1440 + 2 * 60) * MINUTE, style: "smart", expected: "1.1d" },
-    { ms: (23 * 60 + 58) * MINUTE, style: "smart", expected: "1.0d" },
-    { ms: (23 * 60 + 10) * MINUTE, style: "smart", expected: "23h" },
-    { ms: (12 * 60 + 40) * MINUTE, style: "smart", expected: "13h" },
+    // Smart: days and hours, then hours and minutes, as two units.
+    { ms: (17 * 1440 + 4 * 60 + 6) * MINUTE, style: "smart", expected: "17d 4h" },
+    { ms: (4 * 1440 + 11 * 60 + 58) * MINUTE, style: "smart", expected: "4d 11h" },
+    { ms: (3 * 1440 + 23 * 60 + 58) * MINUTE, style: "smart", expected: "3d 23h" },
+    { ms: (1440 + 2 * 60) * MINUTE, style: "smart", expected: "1d 2h" },
+    { ms: (23 * 60 + 58) * MINUTE, style: "smart", expected: "23h 58m" },
+    { ms: (23 * 60 + 10) * MINUTE, style: "smart", expected: "23h 10m" },
+    { ms: (12 * 60 + 40) * MINUTE, style: "smart", expected: "12h 40m" },
     { ms: 12 * 60 * MINUTE, style: "smart", expected: "12h" },
     { ms: (11 * 60 + 59) * MINUTE, style: "smart", expected: "11h 59m" },
     { ms: 2 * 60 * MINUTE, style: "smart", expected: "2h" },
@@ -392,6 +392,85 @@ describe("view select", () => {
     expect(
       ids(visibleGroups(current, settings(), "toast", words({ onlyCurrentModel: true }))),
     ).toEqual([["OpenCode Zen", ["Balance"]]]);
+  });
+
+  it("places custom definitions around built-in providers with provider#definition order slots", () => {
+    const openai = provider("openai", "OpenAI", [
+      row("openai.week", { label: "Weekly", window: "week", percentRemaining: 40 }),
+    ]);
+    const google = provider("google-agy-acp", "Google AGY (ACP)", [
+      row("google-agy-acp.gemini.weekly", {
+        label: "Weekly",
+        window: "week",
+        percentRemaining: 30,
+      }),
+    ]);
+    const go = provider("opencode-go", "OpenCode Go", [
+      row("opencode-go.five_hour", {
+        label: "5h",
+        window: "five_hour",
+        percentRemaining: 88,
+      }),
+    ]);
+    const custom = provider("quota-providers", "Custom providers", [
+      row("quota-providers.custom.agy-acp.Weekly", {
+        account: "AGY Claude/GPT",
+        label: "Weekly",
+        window: "week",
+        percentRemaining: 0,
+      }),
+      row("quota-providers.custom.opencode-free.Est", {
+        account: "OpenCode Free",
+        label: "Est.",
+        window: "day",
+        percentRemaining: 100,
+      }),
+      row("quota-providers.custom.tokenharbor.Free", {
+        account: "TokenHarbor",
+        label: "Free",
+        percentRemaining: 100,
+      }),
+    ]);
+    const data = snapshot([openai, google, go, custom]);
+    const order = settings((value) => {
+      value.statusLine.providerOrder = [
+        "quota-providers#opencode-free",
+        "opencode-go",
+        "google-agy-acp",
+        "quota-providers#agy-acp",
+        "quota-providers#tokenharbor",
+        "openai",
+        "quota-providers",
+      ];
+    });
+    expect(
+      visibleGroups(data, order, "statusLine", words({ customProviderPrefix: false })).map(
+        (group) => group.title,
+      ),
+    ).toEqual([
+      "OpenCode Free",
+      "OpenCode Go",
+      "Google AGY (ACP)",
+      "AGY Claude/GPT",
+      "TokenHarbor",
+      "OpenAI",
+    ]);
+    // A provider-only order keeps the old behaviour: listed providers first, then the rest.
+    const providersOnly = settings((value) => {
+      value.statusLine.providerOrder = ["opencode-go", "quota-providers"];
+    });
+    expect(
+      visibleGroups(data, providersOnly, "statusLine", words({ customProviderPrefix: false })).map(
+        (group) => group.title,
+      ),
+    ).toEqual([
+      "OpenCode Go",
+      "AGY Claude/GPT",
+      "OpenCode Free",
+      "TokenHarbor",
+      "OpenAI",
+      "Google AGY (ACP)",
+    ]);
   });
 
   it("makes one group per account, in the order the accounts appear", () => {
@@ -605,6 +684,126 @@ describe("view text", () => {
     ]);
   });
 
+  it("splits custom sourceLabel accounts on unwrap and shows single accounts when alwaysShowAccount is true", () => {
+    const customRow = (
+      account: string,
+      key: string,
+      sourceLabel?: string,
+      percentRemaining = 100,
+    ) => ({
+      ...row(`quota-providers.custom.${key}.free`, { account, label: "Free", percentRemaining }),
+      ...(sourceLabel ? { sourceLabel } : {}),
+    });
+    const custom = (rows: ReturnType<typeof customRow>[]) =>
+      provider("quota-providers", "Custom providers", rows);
+    const noPrefix = words({ customProviderPrefix: false });
+
+    // Unwraps TokenHarbor (asayutiexi1) cleanly into name + account, leaving literal labels intact.
+    const unwrapped = visibleGroups(
+      snapshot([
+        custom([
+          customRow("TokenHarbor (asayutiexi1)", "th", "TokenHarbor"),
+          customRow("ProxyAPI (EU)", "eu"),
+        ]),
+      ]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(
+      unwrapped.map((group) => ({ name: group.name, account: group.account, title: group.title })),
+    ).toEqual([
+      { name: "TokenHarbor", account: "asayutiexi1", title: "TokenHarbor (asayutiexi1)" },
+      { name: "ProxyAPI (EU)", account: undefined, title: "ProxyAPI (EU)" },
+    ]);
+
+    // Collision-numbered suffixes survive unwrapping.
+    const numbered = visibleGroups(
+      snapshot([custom([customRow("TokenHarbor (asayutiexi1) 2", "th2", "TokenHarbor")])]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(numbered[0]).toMatchObject({
+      name: "TokenHarbor",
+      account: "asayutiexi1 2",
+      title: "TokenHarbor (asayutiexi1 2)",
+    });
+
+    // Two custom providers sharing sourceLabel with distinct login aliases unwrap without prefix.
+    const siblings = visibleGroups(
+      snapshot([
+        custom([
+          customRow("TokenHarbor (asayutiexi1)", "th1", "TokenHarbor"),
+          customRow("TokenHarbor (asaayuti)", "th2", "TokenHarbor"),
+        ]),
+      ]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(siblings.map((group) => group.title)).toEqual([
+      "TokenHarbor (asayutiexi1)",
+      "TokenHarbor (asaayuti)",
+    ]);
+
+    // Collision between a sourceLabel custom provider and a bare custom provider is symmetric.
+    const colliding = visibleGroups(
+      snapshot([
+        custom([
+          customRow("TokenHarbor (asayutiexi1)", "th1", "TokenHarbor"),
+          customRow("TokenHarbor", "th2"),
+        ]),
+      ]),
+      settings(),
+      "statusLine",
+      noPrefix,
+    );
+    expect(colliding.map((group) => group.title)).toEqual([
+      "Custom providers (TokenHarbor (asayutiexi1))",
+      "Custom providers (TokenHarbor)",
+    ]);
+
+    // Single-account TUI status line hides the account by default and shows it when alwaysShowAccount is true.
+    const openai = provider("openai", "OpenAI", [
+      row("openai.week", { account: "Codex CLI, Plus", label: "Weekly", percentRemaining: 40 }),
+    ]);
+    const data = snapshot([
+      openai,
+      custom([customRow("TokenHarbor (asayutiexi1)", "th", "TokenHarbor")]),
+    ]);
+    const offInput = {
+      groups: visibleGroups(
+        data,
+        settings(),
+        "statusLine",
+        words({ customProviderPrefix: false, alwaysShowAccount: false }),
+      ),
+      layout: drawn.layout,
+      words: words({ customProviderPrefix: false, alwaysShowAccount: false }),
+      nowMs: NOW,
+      window: {},
+    };
+    expect(statusLayout(offInput, 200, 0, "numbers").shown.map(lineText)).toEqual([
+      "Codex CLI 40%",
+      "TokenHarbor 100%",
+    ]);
+    const onInput = {
+      ...offInput,
+      groups: visibleGroups(
+        data,
+        settings(),
+        "statusLine",
+        words({ customProviderPrefix: false, alwaysShowAccount: true }),
+      ),
+      words: words({ customProviderPrefix: false, alwaysShowAccount: true }),
+    };
+    expect(statusLayout(onInput, 200, 0, "numbers").shown.map(lineText)).toEqual([
+      "OpenAI (Codex CLI, Plus) 40%",
+      "TokenHarbor (asayutiexi1) 100%",
+    ]);
+  });
+
   it("draws the expanded sidebar with bars, percents, reset times and session tokens", () => {
     const lines = sidebarLines({
       groups: groups("sidebar"),
@@ -616,7 +815,7 @@ describe("view text", () => {
     expect(lines.map(lineText)).toEqual([
       "Claude",
       " 5h ████████████░░░░░░░░  58% 2h 14m",
-      " 7d ██░░░░░░░░░░░░░░░░░░  12%   3.2d",
+      " 7d ██░░░░░░░░░░░░░░░░░░  12%  3d 4h",
       "",
       "OpenCode Zen",
       " Balance  $1,240.50 left",
@@ -1068,7 +1267,7 @@ describe("view text", () => {
       window: {},
     }).map(lineText);
     expect(lines).toEqual([
-      "Claude    7d   ████  88% used    3.2d",
+      "Claude    7d   ████  88% used   3d 4h",
       // An error takes the reset's place, cut to the line.
       "Copilot…  30d  ██░░  60% used  Timed…",
       // A row without a reset time.
@@ -1129,7 +1328,7 @@ describe("view text", () => {
   });
 
   it.each([
-    { room: 200, level: "full", first: "Claude █░░░░ 12% 3.2d", shown: 3 },
+    { room: 200, level: "full", first: "Claude █░░░░ 12% 3d 4h", shown: 3 },
     { room: 75, level: "bar", first: "Claude █░░░░ 12%", shown: 3 },
     { room: 70, level: "numbers", first: "Claude 12%", shown: 3 },
     { room: 40, level: "numbers", first: "Claude 12%", shown: 1 },
@@ -1202,7 +1401,7 @@ describe("view text", () => {
   });
 
   it("draws the one-provider status line with a big bar", () => {
-    expect(lineText(bigStatusLine(statusInput())!)).toBe("Claude 7d █░░░░░░░░░ 12% left · 3.2d");
+    expect(lineText(bigStatusLine(statusInput())!)).toBe("Claude 7d █░░░░░░░░░ 12% left · 3d 4h");
     // Without a percent row it shows the error (or value) instead of a bar.
     expect(lineText(bigStatusLine(statusInput([ROUTER]))!)).toBe("OpenRouter Sign in again");
     expect(bigStatusLine(statusInput([]))).toBeUndefined();
@@ -1230,16 +1429,16 @@ describe("view text", () => {
       sidebar: [
         "Claude",
         " 5h ████████████░░░░░░░░  58% 2h 14m",
-        " 7d ██░░░░░░░░░░░░░░░░░░  12%   3.2d",
-        "    runs out in 13h",
+        " 7d ██░░░░░░░░░░░░░░░░░░  12%  3d 4h",
+        "    runs out in 12h 33m",
       ],
       off: 3,
-      collapsed: ["Claude    7d   █░░░░░░░░░  12%    3.2d", "          runs out in 13h"],
-      status: "Claude █░░░░ 12% 3.2d (runs out in 13h)",
-      big: "Claude 7d █░░░░░░░░░ 12% left · 3.2d · runs out in 13h",
+      collapsed: ["Claude    7d   █░░░░░░░░░  12%   3d 4h", "          runs out in 12h 33m"],
+      status: "Claude █░░░░ 12% 3d 4h (runs out in 12h 33m)",
+      big: "Claude 7d █░░░░░░░░░ 12% left · 3d 4h · runs out in 12h 33m",
       plain: [
         "Claude 5h           58% left      2h 14m",
-        "Claude Weekly       12% left      3.2d  runs out in 13h",
+        "Claude Weekly       12% left      3d 4h  runs out in 12h 33m",
       ],
     });
   });
@@ -1269,33 +1468,33 @@ describe("view text", () => {
       plain: plainLines({ ...base, groups: groups("toast", [CLAUDE]) }),
     }).toMatchInlineSnapshot(`
       {
-        "big": "Claude 7d █████████░ 88% used · 3.2d",
+        "big": "Claude 7d █████████░ 88% used · 3d 4h",
         "collapsed": [
-          "Claude    7d   ██████░  88% used    3.2d",
+          "Claude    7d   ██████░  88% used   3d 4h",
         ],
         "collapsedTitle": "▶ Quota (1 provider)",
         "detailed": [
           "Claude",
           "5h                                              2h 14m",
           "██████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░  42% used",
-          "7d                                                3.2d",
+          "7d                                               3d 4h",
           "███████████████████████████████████████░░░░░  88% used",
         ],
         "grouped": [
           "Claude",
           "  5h ████████░░░░░░░░░░░░  42% used  2h 14m",
-          "  7d ██████████████████░░  88% used  3.2d",
+          "  7d ██████████████████░░  88% used  3d 4h",
         ],
         "plain": [
           "Claude 5h           42% used      2h 14m",
-          "Claude Weekly       88% used      3.2d",
+          "Claude Weekly       88% used      3d 4h",
         ],
         "sidebar": [
           "Claude",
           " 5h ████████░░░░░░░░░░░░  42% 2h 14m",
-          " 7d ██████████████████░░  88%   3.2d",
+          " 7d ██████████████████░░  88%  3d 4h",
         ],
-        "status": "Claude ████░ 88% used 3.2d",
+        "status": "Claude ████░ 88% used 3d 4h",
         "title": "▼ Quota used",
       }
     `);
@@ -1335,8 +1534,8 @@ describe("view text", () => {
     expect(lines).toEqual([
       "Claude",
       "  5h  ████████████░░░░░░░░  58% left  2h 14m",
-      "  7d  ██░░░░░░░░░░░░░░░░░░  12% left  3.2d",
-      "      runs out in 13h",
+      "  7d  ██░░░░░░░░░░░░░░░░░░  12% left  3d 4h",
+      "      runs out in 12h 33m",
       "OpenCode Zen",
       // A row without a bar: its value 2 columns after a name longer than the name column.
       "  Balance  $1,240.50 left",
@@ -1356,9 +1555,9 @@ describe("view text", () => {
       "Claude",
       `5h${" ".repeat(46)}2h 14m`,
       `${"█".repeat(26)}${"░".repeat(18)}  58% left`,
-      `7d${" ".repeat(48)}3.2d`,
+      `7d${" ".repeat(47)}3d 4h`,
       `${"█".repeat(5)}${"░".repeat(39)}  12% left`,
-      "runs out in 13h",
+      "runs out in 12h 33m",
       "",
       "OpenCode Zen",
       `Balance${" ".repeat(33)}$1,240.50 left`,
@@ -1388,23 +1587,23 @@ describe("view text", () => {
     expect(narrow).toEqual({
       grouped: [
         "Copilot",
-        "  Premium…  ██████░░  80% left  18.4d",
+        "  Premium…  ██████░  80% left  18d 10h",
         "Claude",
-        "  5h        █████░░░  58% left  2h 14m",
-        "  7d        █░░░░░░░  12% left  3.2d",
-        "            runs out in 13h",
+        "  5h        ████░░░  58% left  2h 14m",
+        "  7d        █░░░░░░  12% left  3d 4h",
+        "            runs out in 12h 33m",
       ],
       detailed: [
         "Copilot",
-        `Premium requests${" ".repeat(17)}18.4d`,
+        `Premium requests${" ".repeat(15)}18d 10h`,
         `${"█".repeat(22)}${"░".repeat(6)}  80% left`,
         "",
         "Claude",
         `5h${" ".repeat(30)}2h 14m`,
         `${"█".repeat(16)}${"░".repeat(12)}  58% left`,
-        `7d${" ".repeat(32)}3.2d`,
+        `7d${" ".repeat(31)}3d 4h`,
         `${"█".repeat(3)}${"░".repeat(25)}  12% left`,
-        "runs out in 13h",
+        "runs out in 12h 33m",
       ],
     });
     for (const room of [38, 30, 22]) {
@@ -1418,8 +1617,8 @@ describe("view text", () => {
     expect(toast("grouped", 24, [CLAUDE])).toEqual([
       "Claude",
       "  5h  58% left  2h 14m",
-      "  7d  12% left  3.2d",
-      "     runs out in 13h",
+      "  7d  12% left  3d 4h",
+      "     runs out in 12h 33m",
     ]);
   });
 
@@ -1429,12 +1628,12 @@ describe("view text", () => {
       grouped: toast("grouped", 54, [CLAUDE], barsOff),
       detailed: toast("detailed", 54, [CLAUDE], barsOff),
     }).toEqual({
-      grouped: ["Claude", "  5h  58% left  2h 14m", "  7d  12% left  3.2d"],
+      grouped: ["Claude", "  5h  58% left  2h 14m", "  7d  12% left  3d 4h"],
       detailed: [
         "Claude",
         `5h${" ".repeat(46)}2h 14m`,
         "58% left".padStart(54),
-        `7d${" ".repeat(48)}3.2d`,
+        `7d${" ".repeat(47)}3d 4h`,
         "12% left".padStart(54),
       ],
     });
@@ -1457,16 +1656,16 @@ describe("view text", () => {
       sidebar: [
         "Claude",
         " 5h     ████████████░░░░░░░░  58% 2h 14m",
-        " Weekly ██░░░░░░░░░░░░░░░░░░  12%   3.2d",
+        " Weekly ██░░░░░░░░░░░░░░░░░░  12%  3d 4h",
       ],
-      collapsed: ["Claude    Wee… █░░░░░░░░░  12%    3.2d"],
-      statusLine: "Claude Weekly █░░░░░░░░░ 12% left · 3.2d",
-      grouped: ["Claude", "  5h     ██░  58% left  2h 14m", "  Weekly ░░░  12% left  3.2d"],
+      collapsed: ["Claude    Wee… █░░░░░░░░░  12%   3d 4h"],
+      statusLine: "Claude Weekly █░░░░░░░░░ 12% left · 3d 4h",
+      grouped: ["Claude", "  5h     ██░  58% left  2h 14m", "  Weekly ░░░  12% left  3d 4h"],
       detailed: [
         "Claude",
         `5h${" ".repeat(22)}2h 14m`,
         `${"█".repeat(12)}${"░".repeat(8)}  58% left`,
-        `Weekly${" ".repeat(20)}3.2d`,
+        `Weekly${" ".repeat(19)}3d 4h`,
         `${"█".repeat(2)}${"░".repeat(18)}  12% left`,
       ],
     });
@@ -1495,7 +1694,7 @@ describe("view text", () => {
       }),
     ).toEqual([
       "Claude 5h           58% left      2h 14m",
-      "Claude Weekly       12% left      3.2d",
+      "Claude Weekly       12% left      3d 4h",
       "OpenCode Zen Balan… $1,240.50 left",
       "OpenRouter          Sign in again",
       "Session  12.3K in · 2.10K out",
@@ -1605,7 +1804,7 @@ describe("expanded sidebar dividers", () => {
       "opencode",
       "opencode.balance",
     ]);
-    expect(lineText(lines[4])).toContain("runs out in 13h");
+    expect(lineText(lines[4])).toContain("runs out in 12h 33m");
     display.sidebar.hidden.push("anthropic", "opencode");
     expect(sidebarPanel(data, display, view).lines).toEqual([]);
   });

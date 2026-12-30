@@ -1,10 +1,13 @@
 import type { DebugDetail } from "../core/types.js";
+import { codePointLength, LABEL_MAX_CODE_POINTS } from "../core/validate.js";
+import { sanitizeSingleLineDisplayText } from "../lib/display-sanitize.js";
 import type {
   QuotaProvider,
   QuotaProviderCachePolicy,
   QuotaProviderContext,
 } from "../lib/entries.js";
 import { mapWithConcurrency } from "../lib/map-with-concurrency.js";
+import { GENERIC_CREDENTIAL_LABELS, isIntegrationAutoLabel } from "../lib/opencode-auth.js";
 import { collectLocalQuotaProviderEstimate } from "../lib/quota-providers-local.js";
 import {
   fetchRemoteQuotaProvider,
@@ -58,6 +61,56 @@ export type DefinitionResult = {
   missingKey?: true;
 };
 
+function stripDuplicatePrefix(text: string, prefix: string): string | undefined {
+  const trimmed = prefix.trim();
+  if (!trimmed) return undefined;
+  const lower = text.toLowerCase();
+  const target = trimmed.toLowerCase();
+  if (lower === target) return "";
+  if (!lower.startsWith(target)) return undefined;
+  const rest = text.slice(trimmed.length);
+  if (!/^[\s:–—-]+/u.test(rest)) return undefined;
+  return rest.replace(/^[\s:–—-]+/u, "").trim();
+}
+
+function customLoginAlias(
+  definition: QuotaProviderDefinition,
+  loginLabel: string | undefined,
+  integrationName: string | undefined,
+): string | undefined {
+  if (!loginLabel) return undefined;
+  let alias = sanitizeSingleLineDisplayText(loginLabel);
+  if (!alias) return undefined;
+  const prefixes = [definition.label, integrationName, definition.providerId]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .sort((a, b) => b.length - a.length);
+  for (const prefix of prefixes) {
+    const stripped = stripDuplicatePrefix(alias, prefix);
+    if (stripped !== undefined) {
+      alias = stripped;
+      break;
+    }
+  }
+  if (
+    !alias ||
+    GENERIC_CREDENTIAL_LABELS.has(alias.toLowerCase()) ||
+    isIntegrationAutoLabel(alias, integrationName) ||
+    prefixes.some((prefix) => alias.toLowerCase() === prefix.trim().toLowerCase())
+  ) {
+    return undefined;
+  }
+  return alias;
+}
+
+function customAccountName(definitionLabel: string, alias: string): string | undefined {
+  const combined = `${definitionLabel} (${alias})`;
+  if (codePointLength(combined) <= LABEL_MAX_CODE_POINTS) return combined;
+  const room = LABEL_MAX_CODE_POINTS - codePointLength(definitionLabel) - 3;
+  if (room < 1) return undefined;
+  const clipped = Array.from(alias).slice(0, room).join("").trimEnd();
+  return clipped ? `${definitionLabel} (${clipped})` : undefined;
+}
+
 /**
  * A definition's rows and errors as its own account: the definition id is the login, and each
  * row id is `custom.<definition id>.<key>`.
@@ -66,9 +119,12 @@ export function customAccount(
   definition: QuotaProviderDefinition,
   rows: readonly ProviderRow[],
   errors: readonly FetchError[],
+  loginAlias?: string,
 ): AccountResult {
+  const combined = loginAlias ? customAccountName(definition.label, loginAlias) : undefined;
   return {
-    name: definition.label,
+    name: combined ?? definition.label,
+    ...(combined ? { sourceLabel: definition.label } : {}),
     login: definition.id,
     rows: rows.map((row) => ({ ...row, key: `custom.${definition.id}.${row.key}` })),
     errors: [...errors],
@@ -123,19 +179,33 @@ async function executeRemote(
     };
   }
 
+  const credentialAlias =
+    definition.showAccountLabel === false
+      ? undefined
+      : customLoginAlias(definition, auth.label, auth.integrationName);
   const result = await fetchRemoteQuotaProvider(definition, auth.key, requestTimeoutMs);
   if (!result.success) {
     return {
-      account: customAccount(definition, [], [fetchError(result.error, result.facts)]),
+      account: customAccount(
+        definition,
+        [],
+        [fetchError(result.error, result.facts)],
+        credentialAlias,
+      ),
       check: checkDetail(definition, [...failedRequestParts(result), ...credentialParts(auth)]),
       failure: result.error,
     };
   }
+  const responseAlias =
+    definition.showAccountLabel === false
+      ? undefined
+      : customLoginAlias(definition, result.account, undefined);
   return {
     account: customAccount(
       definition,
       result.rows,
       (result.rowErrors ?? []).map((message) => ({ message })),
+      responseAlias ?? credentialAlias,
     ),
     check: checkDetail(definition, ["outcome=success", ...credentialParts(auth)]),
   };

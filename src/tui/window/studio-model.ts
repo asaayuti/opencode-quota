@@ -1,7 +1,7 @@
 /** Studio navigation and placement. Only edits to the existing surface settings leave the studio. */
 import type { QuotaSnapshot } from "../../core/types.js";
 import { SIDEBAR_DIVIDER_ID as DIVIDER, type SurfaceSettings } from "../../settings/display.js";
-import type { Surface } from "../../view/select.js";
+import { customGroupSlotIds, type Surface } from "../../view/select.js";
 import { setIn } from "../../view/settings-edit.js";
 import type { Segment } from "../../view/text.js";
 import type { Typed } from "./option-line.js";
@@ -97,7 +97,11 @@ export function offlineIds(
 ): string[] {
   const { providerOrder, hidden, rowOrder } = settings[surface];
   const known = new Set(
-    snapshot?.providers.flatMap((p) => [p.providerId, ...p.rows.map((row) => row.id)]),
+    snapshot?.providers.flatMap((p) => [
+      p.providerId,
+      ...customGroupSlotIds(p),
+      ...p.rows.map((row) => row.id),
+    ]),
   );
   const saved = [
     ...providerOrder,
@@ -283,6 +287,7 @@ export function searchStudio(studio: Studio, tab: string, id: string, snapshot?:
             "layout.providerGap",
             "words.onlyCurrentModel",
             "words.customProviderPrefix",
+            "words.alwaysShowAccount",
           ].includes(id)
         ? "sidebar"
         : surface,

@@ -44,6 +44,23 @@ describe("Codex CLI sign-in", () => {
     });
   });
 
+  it("extracts the email handle from id_token as accountName without failing if absent", async () => {
+    const accessToken = jwt({ exp: 1_767_236_400 });
+    const idToken = jwt({ email: "asayutiexi1@gmail.com" });
+    const home = codexHome(
+      JSON.stringify({ tokens: { access_token: accessToken, id_token: idToken } }),
+    );
+    await expect(readCodexCliAuth({ CODEX_HOME: home })).resolves.toMatchObject({
+      state: "configured",
+      accountName: "asayutiexi1",
+    });
+
+    const bad = codexHome(
+      JSON.stringify({ tokens: { access_token: accessToken, id_token: "not-a-jwt" } }),
+    );
+    await expect(readCodexCliAuth({ CODEX_HOME: bad })).resolves.not.toHaveProperty("accountName");
+  });
+
   it("keeps the token when the file names no account", async () => {
     const home = codexHome(JSON.stringify({ tokens: { access_token: "plain-token" } }));
 

@@ -2,6 +2,7 @@ import { access, constants, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { QuotaErrorCode } from "../core/types.js";
+import { sanitizeSingleLineDisplayText } from "../lib/display-sanitize.js";
 import type { QuotaProvider } from "../lib/entries.js";
 import { asRecord, finiteNumber, nonEmptyString } from "../lib/json-guards.js";
 import { isCanonicalProviderAvailable } from "../lib/provider-availability.js";
@@ -105,7 +106,21 @@ function failure(message: string, code?: QuotaErrorCode): ProviderFetchResult {
   };
 }
 
-function parseUsage(text: string): ProviderFetchResult {
+const LOGIN_STATUS_ARGS = ["login", "--status"] as const;
+const SIGNED_IN_AS_PATTERN = /^Signed in as\s+([^\s]+)\b/iu;
+
+function parseAccountName(text: string): string | undefined {
+  const match = SIGNED_IN_AS_PATTERN.exec(text.trim());
+  const raw = match?.[1];
+  if (!raw) return undefined;
+  const cleaned = sanitizeSingleLineDisplayText(raw);
+  if (!cleaned) return undefined;
+  const at = cleaned.indexOf("@");
+  const handle = at > 0 ? cleaned.slice(0, at).trim() : cleaned;
+  return handle || undefined;
+}
+
+function parseUsage(text: string, accountName?: string): ProviderFetchResult {
   let output: unknown;
   try {
     output = JSON.parse(text);
@@ -152,7 +167,7 @@ function parseUsage(text: string): ProviderFetchResult {
   if (!windows.length) return failure("agy /usage reported no quota buckets", "no_data");
   return {
     attempted: true,
-    accounts: [{ name: "agy", rows: windowRows(windows, "local_cli"), errors: [] }],
+    accounts: [{ name: accountName ?? "agy", rows: windowRows(windows, "local_cli"), errors: [] }],
     debug: [],
   };
 }
@@ -180,7 +195,7 @@ export const googleAgyAcpProvider: QuotaProvider = {
     const configuredTimeoutMs = ctx.config.requestTimeoutMsConfigured
       ? ctx.config.requestTimeoutMs
       : undefined;
-    const run = (args: readonly string[]) =>
+    const run = (args: readonly string[], timeoutMs?: number, stdoutLimitBytes = 1024 * 1024) =>
       runQuotaCli(
         {
           ...invocation,
@@ -188,13 +203,22 @@ export const googleAgyAcpProvider: QuotaProvider = {
           shell: false,
           stdin: "ignore",
           // Leave time for process cleanup before the store's 60 s deadline.
-          timeoutMs: Math.min(configuredTimeoutMs ?? 15_000, 55_000),
+          timeoutMs: timeoutMs ?? Math.min(configuredTimeoutMs ?? 15_000, 55_000),
           killGraceMs: 250,
-          stdoutLimitBytes: 1024 * 1024,
+          stdoutLimitBytes,
           stderrLimitBytes: 16 * 1024,
         },
         "exit",
       );
+    const status = await run(
+      LOGIN_STATUS_ARGS,
+      Math.min(ctx.config.requestTimeoutMs ?? 15_000, 5_000),
+      16 * 1024,
+    );
+    const accountName =
+      !status.truncated && !status.timedOut && !status.spawnErrorCode && status.code === 0
+        ? parseAccountName(status.stdout.toString("utf8"))
+        : undefined;
     let result = await run(PRIMARY_USAGE_ARGS);
     if (!result.truncated && !result.timedOut && !result.spawnErrorCode && result.code !== 0) {
       const combined = `${result.stdout.toString("utf8")}\n${result.stderr.toString("utf8")}`;
@@ -214,6 +238,6 @@ export const googleAgyAcpProvider: QuotaProvider = {
       }
       return failure("agy CLI probe failed");
     }
-    return parseUsage(result.stdout.toString("utf8"));
+    return parseUsage(result.stdout.toString("utf8"), accountName);
   },
 };

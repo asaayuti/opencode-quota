@@ -214,9 +214,9 @@ describe("quota toasts", () => {
       return show.mock.calls[0]?.[0].message;
     };
     expect({ off: await message(false), on: await message(true) }).toEqual({
-      off: "Claude\n  7d ████████████████░░░░  80% left  3.5d",
+      off: "Claude\n  7d ████████████████░░░░  80% left  3d 12h",
       // The ┃ takes the place of the bar's middle cell; the bar keeps its 20 cells.
-      on: "Claude\n  7d ██████████┃█████░░░░  80% left  3.5d",
+      on: "Claude\n  7d ██████████┃█████░░░░  80% left  3d 12h",
     });
   });
 

@@ -21,6 +21,7 @@ export const FIELD_NAMES: Record<string, string> = {
   "statusLine.autoScrollSeconds": "Auto-scroll",
   "statusLine.showPlan": "Show plan",
   "sidebar.showPlan": "Show plan",
+  "statusLine.paging": "Overflow paging",
   "toast.seconds": "Duration",
   "toast.sessionTokens": "Session tokens",
   "layout.providerGap": "Gap between providers",

@@ -58,7 +58,7 @@ export type RowFacts = {
   /** Its percent in the place's style, or the value of a row without one ("$1,240.50 left"). */
   value: string;
   /**
-   * The time until it resets in the place's style ("2h 14m", "3.2d"); "" without a percent. The
+   * The time until it resets in the place's style ("2h 14m", "3d 5h"); "" without a percent. The
    * "percent" style starts it with the window's time share, written right after the percent
    * ("/91% 4d", see `afterPercent`).
    */

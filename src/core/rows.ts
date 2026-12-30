@@ -132,6 +132,7 @@ export function rowsFromProviderResult(
         id: `${providerId}.${key}`,
         providerId,
         ...labels,
+        ...(account.sourceLabel ? { sourceLabel: account.sourceLabel } : {}),
       },
       login: account.login ?? "",
     }));

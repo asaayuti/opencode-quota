@@ -461,11 +461,13 @@ export function createStudio(props: {
           "statusLine.home",
           "statusLine.autoScrollSeconds",
           "statusLine.showPlan",
+          "statusLine.paging",
           "statusLine.runsOut",
           "statusLine.resetCredits",
           "statusLine.window." + ALL_PROVIDERS,
           "words.onlyCurrentModel",
           "words.customProviderPrefix",
+          "words.alwaysShowAccount",
         ]),
       ];
     if (surface() === "toast") {
@@ -503,9 +505,12 @@ export function createStudio(props: {
       "sidebar.runsOut",
       "layout.providerGap",
       "preset.layout",
-      ...(["words.onlyCurrentModel", "words.customProviderPrefix", "words.detail"].includes(
-        selected(),
-      )
+      ...([
+        "words.onlyCurrentModel",
+        "words.customProviderPrefix",
+        "words.alwaysShowAccount",
+        "words.detail",
+      ].includes(selected())
         ? [selected()]
         : []),
     ]);

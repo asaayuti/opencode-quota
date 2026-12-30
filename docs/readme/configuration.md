@@ -54,7 +54,7 @@ Desktop shows `sidebar` in the Quota side panel, `collapsed` in a titlebar pill 
 
 ### Sidebar, Collapsed, Status line and Toast
 
-Each section has `show: true`, `runsOut` (`true` for `sidebar` and `toast`, `false` for `collapsed` and `statusLine`), `hidden: []`, `providerOrder: []`, and `rowOrder: {}`. `hidden` lists provider or row ids. `providerOrder` lists provider ids. `rowOrder` maps a provider id to a list of row ids. Unlisted ids follow their normal order.
+Each section has `show: true`, `runsOut` (`true` for `sidebar` and `toast`, `false` for `collapsed` and `statusLine`), `hidden: []`, `providerOrder: []`, and `rowOrder: {}`. `hidden` lists provider or row ids. `providerOrder` lists provider ids; a custom provider inside `quota-providers` can also be placed by itself as `quota-providers#<definition id>` (for example `quota-providers#opencode-free`), letting built-in providers sit between custom ones. `rowOrder` maps a provider id to a list of row ids. Unlisted ids follow their normal order.
 
 In `sidebar.providerOrder`, add `"---"` wherever you want a divider in the expanded panel. Use `["---"]` for a line directly below the title, or `["---", "openai", "---", "anthropic"]` for a second line between providers. Adjacent dividers appear as one. A divider appears only if a visible provider follows it.
 
@@ -73,6 +73,7 @@ In `sidebar.providerOrder`, add `"---"` wherever you want a divider in the expan
 | `statusLine.detail` | `"auto"` | `auto`, `one`, `full`, `bar`, `reset`, `numbers`. |
 | `statusLine.width` | `0` | Whole number 0–1000. 0 uses all free space. |
 | `statusLine.autoScrollSeconds` | `0` | Whole number 0–600. 0 switches scrolling off. |
+| `statusLine.paging` | `true` | Hide overflowing providers behind `‹` and `+N ›` paging buttons on the GUI bottom strip. |
 | `statusLine.home` | `false` | Show the status line at the bottom of Home (Desktop also requires `statusLine.strip`). |
 | `toast.afterReply` | `"low"` | `off`, `always`, or `low` (only while a shown limit is below `colors.warningBelow`). |
 | `toast.afterQuestion` | `false` | Show quota after a question. |
@@ -111,12 +112,13 @@ These settings apply across surfaces. JSON output never changes with them.
 | Setting | Default | Values |
 | --- | --- | --- |
 | `words.percent` | `"left"` | `left`, `remaining`, `bare`, `used`. Bars and the even-use mark follow it, so `used` fills the bar by the share used. The expanded sidebar panel says the word in its title ("▼ Quota used") and its rows stay bare ("42%"); every other place writes "42% used". Colors and warning levels stay on the share left. |
-| `words.reset` | `"smart"` | `smart`, `exact`, `compact`, `short`, `decimal`, or `percent`: the share of the window's time left (used, with `words.percent` `used`), then the time in its largest unit (`0%/91% 28d`); only the time when the window's start is unknown. |
+| `words.reset` | `"smart"` | `smart`, `exact`, `compact`, `short`, `decimal`, or `percent`. `smart` shows two units (`5d 3h`, `2h 14m`); `percent` shows the share of the window's time left (used, with `words.percent` `used`), then the time in its largest unit (`0%/91% 28d`); only the time when the window's start is unknown. |
 | `words.resetDecimals` | `1` | Whole number 0–4. |
 | `words.rowNames` | `"short"` | `short` (`5h`, `7d`) or `full` (`Weekly`), on the sidebar, collapsed panel, status line and toasts. |
 | `words.detail` | `"summary"` | `detailed` includes supplementary rows. |
 | `words.onlyCurrentModel` | `false` | Show only providers serving the current model. |
 | `words.customProviderPrefix` | `true` | Prefix multiple custom providers with `Custom providers (...)`. `false` drops the prefix except on name clashes or partial errors. |
+| `words.alwaysShowAccount` | `false` | Show the active account name on the bottom bar, pills, and status line even when a provider has only one active account. |
 | `words.sessionTokens` | `"current"` | `current` counts this chat; `tree` adds its subagent sessions. |
 
 ### Providers
