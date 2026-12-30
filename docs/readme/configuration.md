@@ -54,7 +54,7 @@ Desktop shows `sidebar` in the Quota side panel, `collapsed` in a titlebar pill 
 
 ### Sidebar, Collapsed, Status line and Toast
 
-Each section has `show: true`, `runsOut` (`true` for `sidebar` and `toast`, `false` for `collapsed` and `statusLine`), `hidden: []`, `providerOrder: []`, and `rowOrder: {}`. `hidden` lists provider or row ids. `providerOrder` lists provider ids. `rowOrder` maps a provider id to a list of row ids. Unlisted ids follow their normal order.
+Each section has `show: true`, `runsOut` (`true` for `sidebar` and `toast`, `false` for `collapsed` and `statusLine`), `hidden: []`, `providerOrder: []`, and `rowOrder: {}`. `hidden` lists provider or row ids. `providerOrder` lists provider ids; a custom provider inside `quota-providers` can also be placed by itself as `quota-providers#<definition id>` (for example `quota-providers#opencode-free`), letting built-in providers sit between custom ones. `rowOrder` maps a provider id to a list of row ids. Unlisted ids follow their normal order.
 
 In `sidebar.providerOrder`, add `"---"` wherever you want a divider in the expanded panel. Use `["---"]` for a line directly below the title, or `["---", "openai", "---", "anthropic"]` for a second line between providers. Adjacent dividers appear as one. A divider appears only if a visible provider follows it.
 

@@ -354,6 +354,85 @@ describe("view select", () => {
     ).toEqual([["OpenCode Zen", ["Balance"]]]);
   });
 
+  it("places custom definitions around built-in providers with provider#definition order slots", () => {
+    const openai = provider("openai", "OpenAI", [
+      row("openai.week", { label: "Weekly", window: "week", percentRemaining: 40 }),
+    ]);
+    const google = provider("google-agy-acp", "Google AGY (ACP)", [
+      row("google-agy-acp.gemini.weekly", {
+        label: "Weekly",
+        window: "week",
+        percentRemaining: 30,
+      }),
+    ]);
+    const go = provider("opencode-go", "OpenCode Go", [
+      row("opencode-go.five_hour", {
+        label: "5h",
+        window: "five_hour",
+        percentRemaining: 88,
+      }),
+    ]);
+    const custom = provider("quota-providers", "Custom providers", [
+      row("quota-providers.custom.agy-acp.Weekly", {
+        account: "AGY Claude/GPT",
+        label: "Weekly",
+        window: "week",
+        percentRemaining: 0,
+      }),
+      row("quota-providers.custom.opencode-free.Est", {
+        account: "OpenCode Free",
+        label: "Est.",
+        window: "day",
+        percentRemaining: 100,
+      }),
+      row("quota-providers.custom.tokenharbor.Free", {
+        account: "TokenHarbor",
+        label: "Free",
+        percentRemaining: 100,
+      }),
+    ]);
+    const data = snapshot([openai, google, go, custom]);
+    const order = settings((value) => {
+      value.statusLine.providerOrder = [
+        "quota-providers#opencode-free",
+        "opencode-go",
+        "google-agy-acp",
+        "quota-providers#agy-acp",
+        "quota-providers#tokenharbor",
+        "openai",
+        "quota-providers",
+      ];
+    });
+    expect(
+      visibleGroups(data, order, "statusLine", words({ customProviderPrefix: false })).map(
+        (group) => group.title,
+      ),
+    ).toEqual([
+      "OpenCode Free",
+      "OpenCode Go",
+      "Google AGY (ACP)",
+      "AGY Claude/GPT",
+      "TokenHarbor",
+      "OpenAI",
+    ]);
+    // A provider-only order keeps the old behaviour: listed providers first, then the rest.
+    const providersOnly = settings((value) => {
+      value.statusLine.providerOrder = ["opencode-go", "quota-providers"];
+    });
+    expect(
+      visibleGroups(data, providersOnly, "statusLine", words({ customProviderPrefix: false })).map(
+        (group) => group.title,
+      ),
+    ).toEqual([
+      "OpenCode Go",
+      "AGY Claude/GPT",
+      "OpenCode Free",
+      "TokenHarbor",
+      "OpenAI",
+      "Google AGY (ACP)",
+    ]);
+  });
+
   it("makes one group per account, in the order the accounts appear", () => {
     const copilot = provider("copilot", "Copilot", [
       row("copilot.allowance", { account: "work", label: "Plan", percentRemaining: 40 }),

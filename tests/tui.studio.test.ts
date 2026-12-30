@@ -167,6 +167,35 @@ describe("Customize", () => {
       ).toBe(settings);
     },
   );
+  it("keeps custom definition order slots known to the offline check", () => {
+    const settings = defaultSettings();
+    settings.statusLine.providerOrder = [
+      "quota-providers#opencode-free",
+      "ext-a",
+      "quota-providers#agy-acp",
+    ];
+    const custom: QuotaSnapshot = {
+      ...snapshot,
+      providers: [
+        ...snapshot.providers,
+        providerSnapshot("quota-providers", "Custom providers", [
+          quotaRow("quota-providers.custom.opencode-free.Est", {
+            label: "Est.",
+            percentRemaining: 100,
+          }),
+          quotaRow("quota-providers.custom.agy-acp.Weekly", {
+            label: "Weekly",
+            percentRemaining: 0,
+          }),
+        ]),
+      ],
+    };
+    expect(offlineIds(settings, "statusLine", custom)).toEqual([]);
+    expect(offlineIds(settings, "statusLine", snapshot)).toEqual([
+      "quota-providers#opencode-free",
+      "quota-providers#agy-acp",
+    ]);
+  });
   it("keeps hidden rows in their original slot through a move and a rename", () => {
     const settings = defaultSettings();
     const edit = surfaceEditor("sidebar", snapshot);
