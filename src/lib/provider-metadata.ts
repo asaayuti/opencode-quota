@@ -88,6 +88,14 @@ export function getQuotaProviderRuntimeIds(id: string): readonly string[] {
   return providerId ? [...new Set(QUOTA_PROVIDER_RUNTIME_IDS[providerId])] : [];
 }
 
+/** Every name a provider search should match: id, label aliases, runtime ids and synonyms. */
+export function getQuotaProviderSearchAliases(id: string): readonly string[] {
+  const providerId = getCanonicalQuotaProviderId(id);
+  if (!providerId) return [];
+  const entry = QUOTA_PROVIDER_CATALOG[providerId];
+  return [...new Set([providerId, ...entry.labelAliases, ...entry.runtimeIds, ...entry.synonyms])];
+}
+
 export function getQuotaProviderIdsForRuntimeId(id: string): readonly CanonicalQuotaProviderId[] {
   const normalized = id.trim().toLowerCase();
   return CATALOG.filter(([, entry]) => entry.runtimeIds.includes(normalized)).map(([id]) => id);

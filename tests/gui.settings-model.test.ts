@@ -646,6 +646,8 @@ describe("Desktop Settings search", () => {
     expect([...cursor.ids]).toEqual(["providers.cursor.plan", "provider.cursor"]);
     expect(search("cursor").ids.has("providers.cursor.billingCycleStartDay")).toBe(true);
     expect(search("anthropic").ids.has("provider.anthropic")).toBe(true);
+    expect(search("codex").ids.has("provider.openai")).toBe(true);
+    expect(search("claude").ids.has("provider.anthropic")).toBe(true);
     expect(search("gateway").ids.has("custom.gw")).toBe(true);
   });
 

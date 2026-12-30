@@ -16,7 +16,7 @@ describe("Rune provider filter", () => {
     });
   });
 
-  it("matches provider names, ids and multiple words", () => {
+  it("matches provider names, ids, aliases and multiple words", () => {
     expect(filterProviderKeys(providers, custom, "google agy acp").keys).toEqual([
       "provider.google-agy-acp",
     ]);
@@ -25,6 +25,16 @@ describe("Rune provider filter", () => {
     ]);
     expect(filterProviderKeys(providers, custom, "sample").keys).toEqual(["custom.sample"]);
     expect(filterProviderKeys(providers, custom, "zzzz").keys).toEqual([]);
+  });
+
+  it("matches runtime ids and synonyms such as codex and claude", () => {
+    const all = [
+      { id: "openai", label: "OpenAI" },
+      { id: "anthropic", label: "Anthropic" },
+    ];
+    expect(filterProviderKeys(all, [], "codex").keys).toEqual(["provider.openai"]);
+    expect(filterProviderKeys(all, [], "chatgpt").keys).toEqual(["provider.openai"]);
+    expect(filterProviderKeys(all, [], "claude").keys).toEqual(["provider.anthropic"]);
   });
 
   it("keeps a provider revealed by Settings search while the filter is active", () => {

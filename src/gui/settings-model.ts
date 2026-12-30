@@ -1,4 +1,5 @@
 import { PROVIDERS_KEY } from "../client/settings-draft.js";
+import { getQuotaProviderSearchAliases } from "../lib/provider-metadata.js";
 /**
  * The Settings page apart from how it is drawn: which settings each section lists (the UI map),
  * the control each setting gets from its rule in the server's schema (`settingsSchema` over the
@@ -418,7 +419,8 @@ export function desktopSettingsIndex(
       if (control.kind === "number" && control.word)
         keywords.push(control.word, t("settings.fixed"));
       if (TUI_ONLY.has(key)) keywords.push(t("settings.tuiOnly"));
-      if (provider) keywords.push(provider.label, provider.id);
+      if (provider)
+        keywords.push(provider.label, provider.id, ...getQuotaProviderSearchAliases(provider.id));
       const name = `setting.${key}`;
       const description = `${name}.description`;
       add({
@@ -437,7 +439,7 @@ export function desktopSettingsIndex(
           id: `provider.${provider.id}`,
           key: PROVIDERS_KEY,
           title: provider.label,
-          keywords: [provider.id],
+          keywords: [provider.id, ...getQuotaProviderSearchAliases(provider.id)],
         });
         for (const key of PROVIDER_KEYS[provider.id] ?? []) {
           if (rules[key]) setting(key, rules[key], provider);

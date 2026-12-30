@@ -1,3 +1,4 @@
+import { getQuotaProviderSearchAliases } from "../lib/provider-metadata.js";
 import { searchSettings } from "../settings/search.js";
 
 export type ProviderLabel = { id: string; label: string };
@@ -19,7 +20,7 @@ export function filterProviderKeys(
         id: "provider." + provider.id,
         title: provider.label,
         key: provider.id,
-        keywords: [provider.id],
+        keywords: [provider.id, ...getQuotaProviderSearchAliases(provider.id)],
       },
     })),
     ...custom.map((entry) => ({
